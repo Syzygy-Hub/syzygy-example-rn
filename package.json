@@ -1,6 +1,7 @@
 {
   "name": "syzygy-example",
   "version": "3.0.0",
+  "author": "Ayush Kumar Sethi (https://github.com/aks5686)",
   "private": true,
   "scripts": {
     "ios": "npm install && bundle install && cd ios && pod install && cd .. && npx react-native run-ios",

@@ -109,4 +109,4 @@ Report security issues through the [Syzygy security policy](https://github.com/S
 
 ## License
 
-MIT. Copyright (c) 2026 Ayush Kumar Sethi. See [LICENSE](LICENSE).
+MIT. Copyright (c) 2026 [Ayush Kumar Sethi](https://github.com/aks5686). See [LICENSE](LICENSE).
