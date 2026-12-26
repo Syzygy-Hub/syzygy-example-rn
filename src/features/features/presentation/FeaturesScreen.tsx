@@ -1,218 +1,168 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import type { StackScreenProps } from '@react-navigation/stack';
+import React, { useEffect, useSyncExternalStore } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AIError } from 'syzygy-ai-rn';
-import type { LLMProvider, LLMRequest } from 'syzygy-ai-rn';
-import type {
-  ConfigKey,
-  ConfigRegistry,
-  FeatureFlag,
-  InMemoryFeatureFlagProvider,
-} from 'syzygy-core-rn';
-import { SyzygyID, createStorageKey } from 'syzygy-foundation-rn';
-import type { InMemoryStorageProvider } from 'syzygy-services-rn';
+import type { StateStore } from 'syzygy-core-rn';
 import {
+  AppBar,
+  BackButton,
   CardView,
+  ErrorStateView,
+  InlineAlert,
   PrimaryButton,
-  ProgressBar,
-  defaultTypography,
-  getColors,
+  SecondaryButton,
+  SegmentedControl,
   spacing,
+  useSyzygyTheme,
 } from 'syzygy-ui-rn';
 
 import { AppContainer, DI_KEYS } from '../../../di/AppModule';
-import { OfflineLLMProvider } from '../data/OfflineLLMProvider';
+import type { RootStackParamList } from '../../../navigation/AppNavigator';
+import { chooseTheme, THEME_CHOICES, ThemeChoice, useThemeChoice } from '../../../theme';
+import { FeatureDemos, PARALLEL_REQUESTS } from '../domain/FeatureDemos';
 
-const c = getColors('light');
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  content: { padding: spacing.md, gap: spacing.md },
+  card: { gap: spacing.sm },
+});
 
-interface DemoItem {
-  name: string;
-}
+const THEME_TITLES: Record<ThemeChoice, string> = {
+  system: 'System',
+  light: 'Light',
+  dark: 'Dark',
+  custom: 'Custom',
+};
 
-export interface FeaturesScreenProps {
-  onBack?: () => void;
-}
-
-/** A small demonstration of each Syzygy layer, using only public APIs and no keys. */
-export function FeaturesScreen({
-  onBack,
-}: FeaturesScreenProps): React.JSX.Element {
-  const [foundation, setFoundation] = useState('');
-  const [core, setCore] = useState('');
-  const [services, setServices] = useState('');
-  const [ai, setAi] = useState('');
-  const [progress, setProgress] = useState(0);
-
-  const runDemos = useCallback(async () => {
-    setProgress(0);
-
-    // Foundation: a typed identifier.
-    const id = new SyzygyID<DemoItem>('example-item-1');
-    setFoundation(`${id.toString()} (equals itself: ${id.equals(id)})`);
-    setProgress(0.2);
-
-    // Core: a config value and a feature flag, each with a default.
-    try {
-      const registry = AppContainer.resolve<ConfigRegistry>(
-        DI_KEYS.configRegistry,
-      );
-      const flags = AppContainer.resolve<InMemoryFeatureFlagProvider>(
-        DI_KEYS.featureFlagProvider,
-      );
-      const greetingKey: ConfigKey<string> = {
-        name: 'example.greeting',
-        defaultValue: 'Hello from Core',
-      };
-      const showAiFlag: FeatureFlag<boolean> = {
-        key: 'example.showAIDemo',
-        defaultValue: true,
-        description: 'Shows the AI demo',
-      };
-      const enabled = flags.value(showAiFlag);
-      setCore(`${registry.get(greetingKey)} | flag: ${enabled ? 'on' : 'off'}`);
-    } catch (error) {
-      setCore(`Core registry unavailable: ${(error as Error).message}`);
-    }
-    setProgress(0.4);
-
-    // Services: storage write and read, handling the storage error type.
-    try {
-      const storage = AppContainer.resolve<InMemoryStorageProvider>(
-        DI_KEYS.storageProvider,
-      );
-      const key = createStorageKey<string>('example.lastRun', '');
-      await storage.set(`run ${Date.now()}`, key);
-      const stored = await storage.get(key);
-      setServices(`Stored: ${stored ?? 'nothing'}`);
-    } catch (error) {
-      setServices(
-        error instanceof TypeError
-          ? `Storage error: ${error.message}`
-          : `Storage unavailable: ${(error as Error).message}`,
-      );
-    }
-    setProgress(0.6);
-
-    // AI: one call through the LLMProvider contract with the offline provider.
-    const provider: LLMProvider = new OfflineLLMProvider();
-    const request: LLMRequest = {
-      messages: [{ role: 'user', content: 'Hello Syzygy' }],
-      model: 'offline-demo',
-    };
-    try {
-      const response = await provider.complete(request);
-      setAi(`${response.content} (${response.providerName ?? 'unknown'})`);
-    } catch (error) {
-      setAi(
-        error instanceof AIError
-          ? `AI error (${error.code}): ${error.message}`
-          : `AI unavailable: ${(error as Error).message}`,
-      );
-    }
-    setProgress(1);
-  }, []);
-
-  useEffect(() => {
-    // Run once on mount. The run is deferred by one microtask so the state
-    // updates inside runDemos are not made synchronously in the effect body.
-    void Promise.resolve().then(runDemos);
-  }, [runDemos]);
-
-  return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.title}>Features</Text>
-        <LayerCard
-          title="Foundation"
-          detail="SyzygyID<T> from syzygy-foundation-rn"
-          result={foundation}
-        />
-        <LayerCard
-          title="Core"
-          detail="ConfigRegistry.get and FeatureFlag, each with a default"
-          result={core}
-        />
-        <LayerCard
-          title="Services"
-          detail="InMemoryStorageProvider.set and get, TypeError on bad data"
-          result={services}
-        />
-        <LayerCard
-          title="AI"
-          detail="LLMProvider.complete with the offline provider"
-          result={ai}
-        />
-        <CardView>
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>UI</Text>
-            <Text style={styles.cardDetail}>
-              PrimaryButton, CardView and ProgressBar from syzygy-ui-rn
-            </Text>
-            <ProgressBar progress={progress} />
-            <PrimaryButton
-              title="Run the layer demos"
-              onPress={() => void runDemos()}
-            />
-          </View>
-        </CardView>
-        {onBack ? <PrimaryButton title="Back" onPress={onBack} /> : null}
-      </ScrollView>
-    </SafeAreaView>
+function useStore<S, A>(store: StateStore<S, A>): S {
+  return useSyncExternalStore(
+    (listener) => store.subscribe(listener),
+    () => store.state,
   );
 }
 
-interface LayerCardProps {
-  title: string;
-  detail: string;
-  result: string;
-}
-
-function LayerCard({
+/** A title, the content and nothing else. */
+function Section({
   title,
-  detail,
-  result,
-}: LayerCardProps): React.JSX.Element {
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}): React.JSX.Element {
+  const { theme } = useSyzygyTheme();
   return (
     <CardView>
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>{title}</Text>
-        <Text style={styles.cardDetail}>{detail}</Text>
-        <Text style={styles.cardResult}>
-          {result.length === 0 ? 'Not run yet' : result}
+        <Text
+          accessibilityRole="header"
+          style={[theme.typography.headline, { color: theme.colors.textPrimary }]}
+        >
+          {title}
         </Text>
+        {children}
       </View>
     </CardView>
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: c.background,
-  },
-  content: {
-    padding: spacing.md,
-    gap: spacing.md,
-  },
-  title: {
-    ...defaultTypography.display,
-    color: c.textPrimary,
-  },
-  card: {
-    padding: spacing.md,
-    gap: spacing.xs,
-  },
-  cardTitle: {
-    ...defaultTypography.body,
-    color: c.textPrimary,
-    fontWeight: '600',
-  },
-  cardDetail: {
-    ...defaultTypography.body,
-    color: c.textSecondary,
-  },
-  cardResult: {
-    ...defaultTypography.body,
-    color: c.textPrimary,
-  },
-});
+function Line({ children }: { children: React.ReactNode }): React.JSX.Element {
+  const { theme } = useSyzygyTheme();
+  return (
+    <Text style={[theme.typography.body, { color: theme.colors.textPrimary }]}>{children}</Text>
+  );
+}
+
+export function FeaturesScreen({
+  navigation,
+}: StackScreenProps<RootStackParamList, 'Features'>): React.JSX.Element {
+  const { theme } = useSyzygyTheme();
+  const demos = AppContainer.resolve<FeatureDemos>(DI_KEYS.featureDemos);
+  const state = useStore(demos.state);
+  const { count } = useStore(demos.counter);
+  const themeChoice = useThemeChoice();
+
+  useEffect(() => () => demos.cancelStream(), [demos]);
+
+  return (
+    <SafeAreaView style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+      <AppBar title="Features" leading={<BackButton onPress={navigation.goBack} />} />
+      <ScrollView contentContainerStyle={styles.content}>
+        <Section title="Networking">
+          <PrimaryButton
+            title="Load items"
+            loading={state.loadingItems}
+            onPress={() => demos.loadItems()}
+          />
+          <SecondaryButton
+            title="Load with a server error"
+            disabled={state.loadingItems}
+            onPress={() => demos.loadItems({ serverError: true })}
+          />
+          {state.items.length > 0 ? <Line>{`Loaded: ${state.items.join(', ')}`}</Line> : null}
+          {state.itemsError ? (
+            <ErrorStateView
+              title="Could not load"
+              subtitle={state.itemsError}
+              onRetryPress={() => demos.loadItems()}
+            />
+          ) : null}
+        </Section>
+
+        <Section title="Token refresh">
+          <SecondaryButton title="Expire access token" onPress={() => demos.expireAccessToken()} />
+          <PrimaryButton
+            title={`Send ${PARALLEL_REQUESTS} requests`}
+            loading={state.sending}
+            onPress={() => demos.sendParallelRequests()}
+          />
+          {state.tokenExpired ? (
+            <InlineAlert variant="warning" message="Access token expired" />
+          ) : null}
+          {state.tokenResult ? (
+            <Line>
+              {`Refreshes: ${state.tokenResult.refreshes}. Succeeded: ` +
+                `${state.tokenResult.succeeded} of ${state.tokenResult.sent}.`}
+            </Line>
+          ) : null}
+        </Section>
+
+        <Section title="Events">
+          <PrimaryButton title="Publish event" onPress={() => demos.publishPing()} />
+          <Line>{state.received.join('\n') || 'Nothing received yet'}</Line>
+        </Section>
+
+        <Section title="State">
+          <Line>{`Count: ${count}`}</Line>
+          <PrimaryButton title="Add one" onPress={() => demos.counter.dispatch('increment')} />
+          <SecondaryButton title="Take one" onPress={() => demos.counter.dispatch('decrement')} />
+          <SecondaryButton title="Reset" onPress={() => demos.counter.dispatch('reset')} />
+        </Section>
+
+        <Section title="Streaming">
+          {state.replyStatus === 'streaming' ? (
+            <SecondaryButton title="Cancel" onPress={() => demos.cancelStream()} />
+          ) : (
+            <PrimaryButton title="Stream a reply" onPress={() => demos.startStream()} />
+          )}
+          {state.reply ? <Line>{state.reply}</Line> : null}
+          {state.replyStatus === 'done' ? <InlineAlert variant="success" message="Done" /> : null}
+          {state.replyStatus === 'cancelled' ? (
+            <InlineAlert variant="info" message="Cancelled" />
+          ) : null}
+          {state.replyStatus === 'failed' ? (
+            <InlineAlert variant="error" message="The reply failed" />
+          ) : null}
+        </Section>
+
+        <Section title="Theme">
+          <SegmentedControl
+            options={[...THEME_CHOICES]}
+            optionTitle={(option) => THEME_TITLES[option]}
+            selection={themeChoice}
+            onSelectionChange={chooseTheme}
+          />
+        </Section>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

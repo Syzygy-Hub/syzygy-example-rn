@@ -1,0 +1,4 @@
+<resources>
+    <!-- Matches the Syzygy UI theme background. -->
+    <color name="app_background">#000000</color>
+</resources>

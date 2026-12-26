@@ -14,6 +14,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     guard let factory = appDelegate.reactNativeFactory else { return }
 
     let newWindow = UIWindow(windowScene: windowScene)
+    newWindow.backgroundColor = UIColor(named: "LaunchBackground")
     window = newWindow
     appDelegate.window = newWindow
 

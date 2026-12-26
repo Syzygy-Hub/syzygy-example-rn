@@ -4,6 +4,22 @@ All notable changes to `syzygy-example-rn` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.5.0] - 2026-12-26
+
+The app is now the Syzygy Base 3.5.0 template plus a Features screen.
+
+### Breaking changes
+- All Syzygy packages are 3.5.0 (Foundation, Core, Services, AI, UI).
+- The demo account is now `demo@syzygy.dev` / `demo1234` and works in debug builds only. Release builds no longer contain a demo login and refuse to sign in until an API base URL is set.
+- The session is stored in the Keychain or Keystore (`react-native-keychain`) and survives restarts; it was kept in memory only. Earlier sessions do not carry over.
+- The source layout, dependency keys and startup are the template's. `USE_DEMO_LOGIN`, the old auth repositories, `ThemeSetup`, `NetworkSetup`, `StorageSetup` and `OfflineLLMProvider` are removed.
+- The registered JavaScript app name is `SyzygyExample`.
+- `zustand` is no longer a dependency.
+
+### Added
+- Features screen: networking with error and retry, a single token refresh for concurrent requests, events, a state store, streaming with Cancel, and theme switching with a custom theme. All of it works offline against in-app fakes.
+- Android and iOS smoke builds in CI.
+
 ## [3.0.0] - 2026-10-18
 
 ### Added

@@ -171,7 +171,6 @@ ios/DerivedData
 
 # Ruby / CocoaPods
 ios/Pods/
-ios/Podfile.lock
 /vendor/bundle/
 
 # Android/IntelliJ
@@ -205,3 +204,10 @@ android/app/.cxx/
 
 # Temporary files created by Metro to check the health of the file watcher
 .metro-health-check*
+
+# Editor, platform and build output
+local.properties
+.swiftpm/
+xcuserdata/
+build/
+.gradle/
