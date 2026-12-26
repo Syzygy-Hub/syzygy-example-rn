@@ -1,6 +1,3 @@
-# Caller workflow: CI for a React Native app (components, screens, JSX). Copy to .github/workflows/ci.yml.
-# Input names are the planned vocabulary; they are documented in .github/workflows/README.md
-# of Syzygy-Hub/.github.
 name: CI
 
 on:
@@ -15,11 +12,9 @@ jobs:
   ci:
     uses: Syzygy-Hub/.github/.github/workflows/rn-ci.yml@main
     with:
-      working_directory: '.'
-      runner: ubuntu-latest
-      node_version_from_engines: false
       node_version: '22'
       eslint_config: '.eslintrc.json'
-      coverage: true
-      upload_artifacts: true
-      org_config_sha: 'main'
+      coverage: false
+      native_smoke_android: true
+      native_smoke_ios: true
+      native_ios_scheme: SyzygyExample
