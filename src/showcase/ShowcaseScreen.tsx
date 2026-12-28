@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -7,6 +7,7 @@ import {
   CardView,
   SecondaryButton,
   spacing,
+  ToggleSwitch,
   useSyzygyTheme,
 } from 'syzygy-ui-rn';
 
@@ -21,6 +22,9 @@ const styles = StyleSheet.create({
 function EntryCard({ entry }: { entry: ShowcaseEntry }): React.JSX.Element {
   const { theme } = useSyzygyTheme();
   const [result, setResult] = useState('');
+  const [live, setLive] = useState('');
+  const [on, setOn] = useState(false);
+  useEffect(() => entry.watch?.(setLive), [entry]);
   const text = { color: theme.colors.textPrimary };
 
   return (
@@ -32,6 +36,21 @@ function EntryCard({ entry }: { entry: ShowcaseEntry }): React.JSX.Element {
         <Text style={[theme.typography.body, { color: theme.colors.textSecondary }]}>
           {entry.description}
         </Text>
+        {live ? (
+          <Text accessibilityLiveRegion="polite" style={[theme.typography.body, text]}>
+            {live}
+          </Text>
+        ) : null}
+        {entry.toggle ? (
+          <ToggleSwitch
+            label={entry.toggle.label}
+            value={on}
+            onValueChange={(value) => {
+              setOn(value);
+              entry.toggle?.onChange(value);
+            }}
+          />
+        ) : null}
         {entry.actions.map((action) => (
           <SecondaryButton
             key={action.label}

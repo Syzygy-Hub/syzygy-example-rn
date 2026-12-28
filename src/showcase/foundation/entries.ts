@@ -73,6 +73,10 @@ export interface ShowcaseEntry {
   readonly description: string;
   readonly covers: readonly string[];
   readonly actions: readonly ShowcaseAction[];
+  /** A switch, off at first. */
+  readonly toggle?: { readonly label: string; readonly onChange: (on: boolean) => void };
+  /** Shows a changing value while the card is on screen; returns how to stop. */
+  readonly watch?: (show: (text: string) => void) => () => void;
 }
 
 const STYLES: SyzygyDateStyle[] = ['short', 'medium', 'time', 'relative'];
@@ -90,7 +94,9 @@ export function createFoundationEntries(): ShowcaseEntry[] {
     const items = [1, 2].map((i) => `item ${(pageNumber - 1) * 2 + i}`);
     list = appendPage(list, createPage({ items, totalCount: 6, pageNumber, pageSize: 2 }));
     const page = list.value;
-    return page ? `${list.status} · page ${page.pageNumber}: ${page.items.join(', ')}` : list.status;
+    return page
+      ? `${list.status} · page ${page.pageNumber}: ${page.items.join(', ')}`
+      : list.status;
   };
   const nextPage = (): number => (list.value?.pageNumber ?? 0) + 1;
 
@@ -329,7 +335,10 @@ export function createFoundationEntries(): ShowcaseEntry[] {
           run: () => {
             const json = createStorageKey('j', 0, jsonStorageCodec<number>());
             const text = createStorageKey('s', '', stringStorageCodec);
-            return `json: ${decodeStorageValue(json, '7')} · string: ${decodeStorageValue(text, 'hi')}`;
+            return `json: ${decodeStorageValue(json, '7')} · string: ${decodeStorageValue(
+              text,
+              'hi',
+            )}`;
           },
         },
         {

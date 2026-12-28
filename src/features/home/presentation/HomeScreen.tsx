@@ -35,6 +35,7 @@ export function HomeScreen({
         <PrimaryButton title="Features" onPress={() => navigation.navigate('Features')} />
         <SecondaryButton title="Foundation" onPress={() => navigation.navigate('Foundation')} />
         <SecondaryButton title="Core" onPress={() => navigation.navigate('Core')} />
+        <SecondaryButton title="Services" onPress={() => navigation.navigate('Services')} />
         <SecondaryButton title="Settings" onPress={() => navigation.navigate('Settings')} />
         <DestructiveButton title="Sign out" onPress={() => getAuthService().logout()} />
       </View>
