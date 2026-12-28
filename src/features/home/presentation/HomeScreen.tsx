@@ -33,6 +33,7 @@ export function HomeScreen({
           You are signed in.
         </Text>
         <PrimaryButton title="Features" onPress={() => navigation.navigate('Features')} />
+        <SecondaryButton title="Foundation" onPress={() => navigation.navigate('Foundation')} />
         <SecondaryButton title="Settings" onPress={() => navigation.navigate('Settings')} />
         <DestructiveButton title="Sign out" onPress={() => getAuthService().logout()} />
       </View>
