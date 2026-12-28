@@ -12,6 +12,7 @@ import { SettingsScreen } from '../features/settings/SettingsScreen';
 import { CoreShowcaseScreen } from '../showcase/core/CoreShowcaseScreen';
 import { FoundationShowcaseScreen } from '../showcase/FoundationShowcaseScreen';
 import { ServicesShowcaseScreen } from '../showcase/services/ServicesShowcaseScreen';
+import { UIShowcaseScreen } from '../showcase/ui/UIShowcaseScreen';
 
 export type RootStackParamList = {
   Login: undefined;
@@ -21,6 +22,7 @@ export type RootStackParamList = {
   Foundation: undefined;
   Core: undefined;
   Services: undefined;
+  UI: undefined;
 };
 
 const Stack = createStackNavigator<RootStackParamList>();
@@ -56,6 +58,7 @@ function AppNavigator(): React.JSX.Element {
             <Stack.Screen name="Foundation" component={FoundationShowcaseScreen} />
             <Stack.Screen name="Core" component={CoreShowcaseScreen} />
             <Stack.Screen name="Services" component={ServicesShowcaseScreen} />
+            <Stack.Screen name="UI" component={UIShowcaseScreen} />
           </>
         ) : (
           <Stack.Screen name="Login" component={LoginScreen} />

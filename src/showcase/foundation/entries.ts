@@ -2,6 +2,7 @@
  * One entry per public Foundation feature. `covers` names the exports an entry
  * shows. Anything that would need a server or hardware uses a fake.
  */
+import type React from 'react';
 import {
   analyticsEventsEqual,
   analyticsValuesEqual,
@@ -73,6 +74,8 @@ export interface ShowcaseEntry {
   readonly description: string;
   readonly covers: readonly string[];
   readonly actions: readonly ShowcaseAction[];
+  /** Live components, shown above the switch and the buttons. */
+  readonly render?: () => React.ReactNode;
   /** A switch, off at first. */
   readonly toggle?: { readonly label: string; readonly onChange: (on: boolean) => void };
   /** Shows a changing value while the card is on screen; returns how to stop. */

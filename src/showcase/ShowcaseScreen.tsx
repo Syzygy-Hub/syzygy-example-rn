@@ -41,6 +41,7 @@ function EntryCard({ entry }: { entry: ShowcaseEntry }): React.JSX.Element {
             {live}
           </Text>
         ) : null}
+        {entry.render?.()}
         {entry.toggle ? (
           <ToggleSwitch
             label={entry.toggle.label}
