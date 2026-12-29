@@ -1,10 +1,10 @@
 import type { StackScreenProps } from '@react-navigation/stack';
 import React from 'react';
 
-import type { RootStackParamList } from '../navigation/AppNavigator';
+import type { RootStackParamList } from '../../navigation/AppNavigator';
+import { ShowcaseScreen } from '../ShowcaseScreen';
 
-import { createFoundationEntries } from './foundation/entries';
-import { ShowcaseScreen } from './ShowcaseScreen';
+import { createFoundationEntries } from './entries';
 
 export function FoundationShowcaseScreen({
   navigation,

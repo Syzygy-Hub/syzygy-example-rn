@@ -1,63 +1,17 @@
-import { FetchFunction, utf8Decode, utf8Encode } from 'syzygy-services-rn';
-import type { SecureStoreAdapter } from 'syzygy-services-rn';
-
 import { AppContainer, AppOverrides, bootstrap, DI_KEYS, getAuthService } from '../di/AppModule';
-import { AuthFailure } from '../features/auth/domain/AuthService';
-
-const urls = { development: 'https://api.example.com/', production: 'https://api.example.com' };
-
-function memoryStore(): SecureStoreAdapter & { values: Map<string, string> } {
-  const values = new Map<string, string>();
-  return {
-    values,
-    read: async (key) => values.get(key) ?? null,
-    write: async (key, value) => {
-      values.set(key, value);
-    },
-    delete: async (key) => {
-      values.delete(key);
-    },
-  };
-}
-
-interface Call {
-  url: string;
-  body: string;
-  headers: Record<string, string>;
-}
-
-/** A fake server: `route` returns a status (and JSON), or `'offline'`. */
-function server(route: (url: string) => [number, object?] | 'offline'): {
-  fetch: FetchFunction;
-  calls: Call[];
-} {
-  const calls: Call[] = [];
-  const fetch: FetchFunction = async (url, init) => {
-    const body = init.body ? utf8Decode(new Uint8Array(init.body)) : '';
-    calls.push({ url, body, headers: init.headers });
-    const result = route(url);
-    if (result === 'offline') {
-      throw new TypeError('Network request failed');
-    }
-    const [status, json] = result;
-    return {
-      status,
-      headers: { forEach: () => {} },
-      arrayBuffer: async () => new Uint8Array(utf8Encode(JSON.stringify(json ?? {}))).buffer,
-    };
-  };
-  return { fetch, calls };
-}
-
-const tokens = (expiresIn: number): [number, object] => [
-  200,
-  { access_token: 'access', refresh_token: 'refresh', expires_in: expiresIn },
-];
+import { AuthFailure } from '../features/auth/AuthService';
+import {
+  fakeServer as server,
+  memorySecureStore,
+  realMode,
+  tokens,
+  wait,
+} from '../testing/support';
 
 const ok = (): ReturnType<typeof server> => server(() => tokens(3600));
 
 async function start(overrides: AppOverrides = {}) {
-  await bootstrap({ apiBaseUrls: urls, secureStore: memoryStore(), ...overrides });
+  await bootstrap(await realMode(overrides));
   return getAuthService();
 }
 
@@ -67,12 +21,10 @@ const reason = (promise: Promise<void>): Promise<string> =>
     (error: AuthFailure) => error.reason,
   );
 
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));
-
 afterEach(() => AppContainer.resetRegistrations());
 
 it('signs in and stores the session securely', async () => {
-  const store = memoryStore();
+  const store = memorySecureStore();
   const api = ok();
   const auth = await start({ secureStore: store, fetch: api.fetch });
   expect(auth.getStatus()).toBe('signedOut');
@@ -91,7 +43,7 @@ it.each([
   ['server', [200, { access_token: 'access' }]],
   ['offline', 'offline'],
 ] as const)('reports a %s failure', async (expected, result) => {
-  const api = server(() => result as [number, object?] | 'offline');
+  const api = server(() => result);
   const auth = await start({ fetch: api.fetch });
 
   expect(await reason(auth.login('me@example.com', 'secret'))).toBe(expected);
@@ -99,7 +51,7 @@ it.each([
 });
 
 it('restores the session at the next launch', async () => {
-  const store = memoryStore();
+  const store = memorySecureStore();
   await (await start({ secureStore: store, fetch: ok().fetch })).login('a@b.co', 'secret');
   AppContainer.resetRegistrations();
 
@@ -111,7 +63,7 @@ it('restores the session at the next launch', async () => {
 });
 
 it('signs out when the refresh token is rejected', async () => {
-  const store = memoryStore();
+  const store = memorySecureStore();
   await (
     await start({ secureStore: store, fetch: server(() => tokens(-1)).fetch })
   ).login('a@b.co', 'secret');
@@ -121,7 +73,7 @@ it('signs out when the refresh token is rejected', async () => {
 
   const api = server(() => [400]);
   const auth = await start({ secureStore: store, fetch: api.fetch });
-  await settle();
+  await wait();
 
   expect(api.calls[0].url).toBe('https://api.example.com/auth/refresh');
   expect(api.calls[0].body).toContain('grant_type=refresh_token');
@@ -130,7 +82,7 @@ it('signs out when the refresh token is rejected', async () => {
 });
 
 it('keeps an expired session while offline', async () => {
-  const store = memoryStore();
+  const store = memorySecureStore();
   await (await start({ secureStore: store, fetch: ok().fetch })).login('a@b.co', 'secret');
   store.values.set('syzygy.auth.expiresAt', '1');
   AppContainer.resetRegistrations();
@@ -144,7 +96,7 @@ it('keeps an expired session while offline', async () => {
 it('logs out while offline', async () => {
   let online = true;
   const api = server(() => (online ? tokens(3600) : 'offline'));
-  const store = memoryStore();
+  const store = memorySecureStore();
   const auth = await start({ secureStore: store, fetch: api.fetch });
   await auth.login('a@b.co', 'secret');
   online = false;
@@ -178,43 +130,27 @@ it('returns to signed out when an API call cannot refresh', async () => {
   expect(auth.getStatus()).toBe('signedOut');
 });
 
-describe('demo mode', () => {
+it.each([true, false])('needs a server address (debug %s)', async (isDebug) => {
+  const api = ok();
   const none = { development: '', production: '' };
+  const auth = await start({ isDebug, apiBaseUrls: none, fetch: api.fetch });
 
-  it('accepts exactly the demo account', async () => {
-    const auth = await start({ apiBaseUrls: none });
-    expect(auth.serverMode).toBe('demo');
-    expect(await reason(auth.login('demo@syzygy.dev', 'demo12345'))).toBe('credentials');
-    expect(await reason(auth.login('other@syzygy.dev', 'demo1234'))).toBe('credentials');
+  await expect(auth.login('demo@syzygy.dev', 'demo1234')).rejects.toThrow(
+    /^API base URL not configured$/,
+  );
+  expect(auth.getStatus()).toBe('signedOut');
+  expect(api.calls).toHaveLength(0);
+});
 
-    await auth.login('demo@syzygy.dev', 'demo1234');
-    expect(auth.getStatus()).toBe('signedIn');
-    await auth.logout();
-    expect(auth.getStatus()).toBe('signedOut');
-  });
+it('does not carry a session over to another server', async () => {
+  const secureStore = memorySecureStore();
+  await (await start({ secureStore, fetch: ok().fetch })).login('a@b.co', 'secret');
+  AppContainer.resetRegistrations();
 
-  it('is refused by a release build without a base URL', async () => {
-    const api = ok();
-    const auth = await start({ isDebug: false, apiBaseUrls: none, fetch: api.fetch });
+  const other = { development: 'https://other.example', production: 'https://other.example' };
+  const auth = await start({ secureStore, apiBaseUrls: other, fetch: ok().fetch });
 
-    await expect(auth.login('demo@syzygy.dev', 'demo1234')).rejects.toThrow(
-      'API base URL not configured.',
-    );
-    expect(auth.getStatus()).toBe('signedOut');
-    expect(api.calls).toHaveLength(0);
-  });
-
-  it.each([none, urls])('does not carry a demo session into a release build', async (release) => {
-    const store = memoryStore();
-    await (
-      await start({ apiBaseUrls: none, secureStore: store })
-    ).login('demo@syzygy.dev', 'demo1234');
-    AppContainer.resetRegistrations();
-
-    const auth = await start({ isDebug: false, apiBaseUrls: release, secureStore: store });
-
-    expect(auth.getStatus()).toBe('signedOut');
-  });
+  expect(auth.getStatus()).toBe('signedOut');
 });
 
 it('refuses plain http in a release build', async () => {

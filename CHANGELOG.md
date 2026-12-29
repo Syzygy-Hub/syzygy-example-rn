@@ -4,6 +4,22 @@ All notable changes to `syzygy-example-rn` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.5.7] - 2026-12-30
+
+### Changed (breaking)
+- The app is built on the Syzygy Base 3.5.7 skeleton and needs the Syzygy libraries at 3.5.7; the pins stay at 3.5.0 until 3.5.7 is published
+- Demo mode replaces the debug-only demo login: it is on by default in debug and release builds, answers every request inside the app and can be turned off in Settings
+- The old Features screen is now "Together" in the Showcase, and each library's page is there too
+
+### Added
+- Activity: a paged list with pull to refresh
+- Home greets the user by name, from `GET /me`
+- Appearance in Settings: System, Light or Dark, kept across restarts
+- Dependency: `@react-native-async-storage/async-storage` 3.2.1, for the Demo mode and appearance choices only; it needs the `AsyncStorage_kspVersion` line in `android/gradle.properties`
+
+### Changed
+- Android builds use NDK 28.2.13676358
+
 ## [3.5.0] - 2026-12-26
 
 The app is now the Syzygy Base 3.5.0 template plus a Features screen.

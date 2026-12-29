@@ -1,4 +1,4 @@
-[![React Native](https://img.shields.io/badge/React%20Native-TypeScript-7F77DD?style=flat)](https://reactnative.dev/) [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-1D9E75?logo=typescript&logoColor=white&style=flat)](https://typescriptlang.org) [![CI](https://img.shields.io/github/actions/workflow/status/Syzygy-Hub/syzygy-example-rn/ci.yml?label=ci&style=flat)](https://github.com/Syzygy-Hub/syzygy-example-rn/actions/workflows/ci.yml) [![Version](https://img.shields.io/badge/version-3.5.0-D85A30?style=flat)](https://github.com/Syzygy-Hub/syzygy-example-rn/releases) [![License](https://img.shields.io/badge/License-MIT-green?style=flat)](LICENSE)
+[![React Native](https://img.shields.io/badge/React%20Native-TypeScript-7F77DD?style=flat)](https://reactnative.dev/) [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-1D9E75?logo=typescript&logoColor=white&style=flat)](https://typescriptlang.org) [![CI](https://img.shields.io/github/actions/workflow/status/Syzygy-Hub/syzygy-example-rn/ci.yml?label=ci&style=flat)](https://github.com/Syzygy-Hub/syzygy-example-rn/actions/workflows/ci.yml) [![Version](https://img.shields.io/badge/version-3.5.7-D85A30?style=flat)](https://github.com/Syzygy-Hub/syzygy-example-rn/releases) [![License](https://img.shields.io/badge/License-MIT-green?style=flat)](LICENSE)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Syzygy-Hub/.github/main/brand/assets/banners/syzygy-banner-dark-1200.png">
@@ -7,24 +7,27 @@
 
 # syzygy-example-rn
 
-The [Syzygy Base template](https://github.com/Syzygy-Hub/syzygy-base-rn) 3.5.0 as an app (React Native, TypeScript), plus a **Features** screen that exercises the Syzygy libraries. Login, navigation, dependency injection, session storage and release setup are the template's.
+A full app (React Native, TypeScript) on the Syzygy libraries, built on the [Syzygy Base](https://github.com/Syzygy-Hub/syzygy-base-rn) skeleton: sign-in, a home screen, an activity list, settings and a **Demo mode** that needs no server, plus a **Showcase** of every library.
 
 > This is an example application. It is **not published** to any package registry. Its only release artefact is a GitHub Release.
 
-## Features screen
+## What is inside
 
-Sign in, then tap **Features**. Everything runs against fakes inside the app: no keys, no server, no network.
-
-| Section | What it shows | Libraries |
+| Screen | What it does | Code |
 |---|---|---|
-| Networking | A request that succeeds, a server error and Retry | Services `FetchNetworkClient`, UI `ErrorStateView` |
-| Token refresh | Expire the token, send five requests at once: one refresh, all succeed | Services `JWTAuthProvider`, `AuthenticatedNetworkClient` |
-| Events | Publish an event and see what the subscriber received | Core `EventBus` |
-| State | A counter | Core `StateStore` |
-| Streaming | A reply that appears word by word, with Cancel | AI `OpenAICompatibleProvider` with a fake transport |
-| Theme | System, light, dark and a custom light and dark theme | UI `SyzygyThemeProvider`, `copyWith` |
+| Sign in | Email and password; in Demo mode, one button fills in the demo account | [`src/features/auth`](src/features/auth) |
+| Home | A greeting from `GET /me`, and the way to every other screen | [`src/features/home`](src/features/home) |
+| Activity | `GET /items` as a paged list with pull to refresh | [`src/features/activity`](src/features/activity) |
+| Showcase | "Together", then one page for each library | [`src/showcase`](src/showcase) |
+| Settings | Demo mode, appearance, about, sign out | [`src/features/settings`](src/features/settings) |
 
-The logic is in [`src/features/features`](src/features/features), the themes in [`src/theme.ts`](src/theme.ts).
+Nothing in `src/features` uses anything in `src/showcase`.
+
+## Demo mode
+
+On at the first start, in debug and release builds. A server inside the app ([`src/demo`](src/demo)) then answers every request, so nothing leaves the device, and a "Demo" strip shows above every screen. Sign in with `demo@syzygy.dev` / `demo1234`.
+
+Turn it off in Settings. That signs the demo user out, removes the demo data and uses your own server. A real session is kept, unused, while Demo mode is on.
 
 ## Requirements
 
@@ -41,11 +44,23 @@ npm run ios       # installs packages, gems and pods, then runs
 npm run android
 ```
 
-### Demo login
+## Connect your server
 
-A debug build with no API base URL runs in **demo mode**. Sign in with `demo@syzygy.dev` / `demo1234`. The fake login server is not part of release bundles: a release build without a base URL refuses login with "API base URL not configured".
+Set the URLs in [`src/config/environment.ts`](src/config/environment.ts) and turn Demo mode off. Release builds accept `https` only. Without an address, "Sign in" says "API base URL not configured".
 
-To use your own server, set the URLs in [`src/config/environment.ts`](src/config/environment.ts). The requests it must answer are listed in the [Base README](https://github.com/Syzygy-Hub/syzygy-base-rn#connect-your-server).
+| Request | Answer |
+|---|---|
+| `POST /auth/login` with `{"email","password"}` | `{"access_token","refresh_token","expires_in"}`, or 401 |
+| `POST /auth/refresh`, form fields `grant_type` and `refresh_token` | The same, or 401 to end the session |
+| `POST /auth/logout` | Any 2xx |
+| `GET /me` | `{"name","email"}` |
+| `GET /items?page=1&page_size=20` | `{"items":[{"id","title","created_at"}],"page","page_size","total"}`; `id` is a string, `created_at` is ISO 8601 in UTC |
+
+`/me` and `/items` get the access token as `Authorization: Bearer <token>`, over `https` only.
+
+### Storage
+
+Tokens are kept in the Keychain or Keystore (`react-native-keychain`). The Demo mode and appearance choices are kept in ordinary storage with [`@react-native-async-storage/async-storage`](https://github.com/react-native-async-storage/async-storage), which is not encrypted and holds nothing secret.
 
 ## Release
 

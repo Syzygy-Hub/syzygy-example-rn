@@ -1,11 +1,11 @@
 import type { StackScreenProps } from '@react-navigation/stack';
-import React, { useEffect, useSyncExternalStore } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { StateStore } from 'syzygy-core-rn';
 import {
   AppBar,
   BackButton,
+  Badge,
   CardView,
   ErrorStateView,
   InlineAlert,
@@ -13,18 +13,28 @@ import {
   SecondaryButton,
   SegmentedControl,
   spacing,
+  SyzygyThemeOverride,
   useSyzygyTheme,
 } from 'syzygy-ui-rn';
 
-import { AppContainer, DI_KEYS } from '../../../di/AppModule';
-import type { RootStackParamList } from '../../../navigation/AppNavigator';
-import { chooseTheme, THEME_CHOICES, ThemeChoice, useThemeChoice } from '../../../theme';
-import { FeatureDemos, PARALLEL_REQUESTS } from '../domain/FeatureDemos';
+import { AppContainer, DI_KEYS } from '../../di/AppModule';
+import type { RootStackParamList } from '../../navigation/AppNavigator';
+import { useStore } from '../../state/useStore';
+
+import { previewTheme, THEME_CHOICES } from './themes';
+import type { ThemeChoice } from './themes';
+import { PARALLEL_REQUESTS, TogetherDemos } from './TogetherDemos';
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: spacing.md, gap: spacing.md },
   card: { gap: spacing.sm },
+  preview: {
+    padding: spacing.md,
+    gap: spacing.sm,
+    borderRadius: spacing.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
 });
 
 const THEME_TITLES: Record<ThemeChoice, string> = {
@@ -33,13 +43,6 @@ const THEME_TITLES: Record<ThemeChoice, string> = {
   dark: 'Dark',
   custom: 'Custom',
 };
-
-function useStore<S, A>(store: StateStore<S, A>): S {
-  return useSyncExternalStore(
-    (listener) => store.subscribe(listener),
-    () => store.state,
-  );
-}
 
 /** A title, the content and nothing else. */
 function Section({
@@ -72,20 +75,53 @@ function Line({ children }: { children: React.ReactNode }): React.JSX.Element {
   );
 }
 
-export function FeaturesScreen({
+function ThemePreview(): React.JSX.Element {
+  const app = useSyzygyTheme().theme;
+  const isDark = useColorScheme() === 'dark';
+  const [choice, setChoice] = useState<ThemeChoice>('system');
+  const theme = previewTheme(choice, app, isDark);
+
+  return (
+    <>
+      <SegmentedControl
+        options={[...THEME_CHOICES]}
+        optionTitle={(option) => THEME_TITLES[option]}
+        selection={choice}
+        onSelectionChange={setChoice}
+      />
+      <SyzygyThemeOverride theme={theme}>
+        <View
+          style={[
+            styles.preview,
+            { backgroundColor: theme.colors.background, borderColor: theme.colors.border },
+          ]}
+        >
+          <Badge text={THEME_TITLES[choice]} />
+          <Line>Text, badge and notice take their colours from this theme.</Line>
+          <InlineAlert variant="info" message="A notice" />
+        </View>
+      </SyzygyThemeOverride>
+    </>
+  );
+}
+
+/** Features that use several libraries at once. Everything runs against fakes in the app. */
+export function TogetherScreen({
   navigation,
-}: StackScreenProps<RootStackParamList, 'Features'>): React.JSX.Element {
+}: StackScreenProps<RootStackParamList, 'Together'>): React.JSX.Element {
   const { theme } = useSyzygyTheme();
-  const demos = AppContainer.resolve<FeatureDemos>(DI_KEYS.featureDemos);
+  // State of this page only: it is gone when the page closes.
+  const [demos] = useState(
+    () => new TogetherDemos({ eventBus: AppContainer.resolve(DI_KEYS.eventBus) }),
+  );
   const state = useStore(demos.state);
   const { count } = useStore(demos.counter);
-  const themeChoice = useThemeChoice();
 
-  useEffect(() => () => demos.cancelStream(), [demos]);
+  useEffect(() => () => demos.dispose(), [demos]);
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <AppBar title="Features" leading={<BackButton onPress={navigation.goBack} />} />
+      <AppBar title="Together" leading={<BackButton onPress={navigation.goBack} />} />
       <ScrollView contentContainerStyle={styles.content}>
         <Section title="Networking">
           <PrimaryButton
@@ -155,12 +191,7 @@ export function FeaturesScreen({
         </Section>
 
         <Section title="Theme">
-          <SegmentedControl
-            options={[...THEME_CHOICES]}
-            optionTitle={(option) => THEME_TITLES[option]}
-            selection={themeChoice}
-            onSelectionChange={chooseTheme}
-          />
+          <ThemePreview />
         </Section>
       </ScrollView>
     </SafeAreaView>

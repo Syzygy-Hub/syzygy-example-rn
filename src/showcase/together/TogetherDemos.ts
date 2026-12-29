@@ -1,7 +1,8 @@
-/** The logic behind the Features screen: library calls only, no React. */
+/** The logic behind the Together page: library calls only, no React. */
 import { AIError, LLMMessage, OpenAICompatibleProvider } from 'syzygy-ai-rn';
 import type { HttpTransport } from 'syzygy-ai-rn';
 import { createEventChannel, EventBus, StateStore } from 'syzygy-core-rn';
+import type { SubscriptionToken } from 'syzygy-core-rn';
 import { createNetworkRequest } from 'syzygy-foundation-rn';
 import {
   AuthenticatedNetworkClient,
@@ -12,12 +13,12 @@ import {
 } from 'syzygy-services-rn';
 import type { SecureStoreAdapter } from 'syzygy-services-rn';
 
-import { createFakeBackend, FAKE_BASE_URL, FAKE_HOST, FakeBackend } from '../data/fakeBackend';
-import { createFakeChatTransport } from '../data/fakeChatTransport';
+import { createFakeBackend, FAKE_BASE_URL, FAKE_HOST, FakeBackend } from './fakeBackend';
+import { createFakeChatTransport } from './fakeChatTransport';
 
 export const PARALLEL_REQUESTS = 5;
 
-export const pingChannel = createEventChannel<{ number: number }>('features:ping');
+export const pingChannel = createEventChannel<{ number: number }>('together:ping');
 
 export interface DemoState {
   items: string[];
@@ -68,13 +69,13 @@ function memoryStore(): SecureStoreAdapter {
   };
 }
 
-export interface FeatureDemosOptions {
+export interface TogetherDemosOptions {
   eventBus: EventBus;
   backend?: FakeBackend;
   chatTransport?: HttpTransport;
 }
 
-export class FeatureDemos {
+export class TogetherDemos {
   readonly state = new StateStore<DemoState, Partial<DemoState>>(INITIAL, (state, patch) => ({
     ...state,
     ...patch,
@@ -89,8 +90,9 @@ export class FeatureDemos {
   private readonly chat: OpenAICompatibleProvider;
   private published = 0;
   private stream?: AbortController;
+  private readonly subscription: SubscriptionToken;
 
-  constructor(options: FeatureDemosOptions) {
+  constructor(options: TogetherDemosOptions) {
     this.eventBus = options.eventBus;
     this.backend = options.backend ?? createFakeBackend();
     // No automatic retries, so that the error and the Retry button can be seen.
@@ -107,10 +109,16 @@ export class FeatureDemos {
       providerName: 'fake',
       transport: options.chatTransport ?? createFakeChatTransport(),
     });
-    this.eventBus.subscribe(pingChannel, (event) => {
+    this.subscription = this.eventBus.subscribe(pingChannel, (event) => {
       const received = [`Ping ${event.number} received`, ...this.state.state.received];
       this.state.dispatch({ received: received.slice(0, 3) });
     });
+  }
+
+  /** Stops the running reply and the subscription. Call it when the page closes. */
+  dispose(): void {
+    this.cancelStream();
+    this.subscription.cancel();
   }
 
   // Networking

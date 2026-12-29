@@ -4,9 +4,9 @@ platform: rn
 language: typescript
 package_manager: npm
 license: MIT
-version: 3.5.0
+version: 3.5.7
 syzygy_foundation: ">=3.5.0"
-description: "Reference React Native app: the Syzygy Base template plus a Features screen"
+description: "Reference React Native app on the Syzygy libraries: a full app with Demo mode, plus a showcase of every library"
 demonstrates: [foundation, ui, core, services, ai, base]
 depends_on:
   - name: syzygy-foundation-rn

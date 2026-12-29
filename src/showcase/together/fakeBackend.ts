@@ -1,5 +1,5 @@
 /**
- * An in-app server for the Features screen. No request leaves the device:
+ * An in-app server for the Together page. No request leaves the device:
  * `.invalid` never resolves and every call is answered here.
  */
 import { FetchFunction, utf8Decode, utf8Encode } from 'syzygy-services-rn';

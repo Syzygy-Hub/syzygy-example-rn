@@ -1,14 +1,13 @@
 import { EventBus } from 'syzygy-core-rn';
 
-import { createFakeBackend, FAKE_ITEMS } from '../features/features/data/fakeBackend';
-import { createFakeChatTransport, FAKE_ANSWER } from '../features/features/data/fakeChatTransport';
-import { FeatureDemos, PARALLEL_REQUESTS } from '../features/features/domain/FeatureDemos';
-
-const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+import { createFakeBackend, FAKE_ITEMS } from '../showcase/together/fakeBackend';
+import { createFakeChatTransport, FAKE_ANSWER } from '../showcase/together/fakeChatTransport';
+import { PARALLEL_REQUESTS, TogetherDemos } from '../showcase/together/TogetherDemos';
+import { wait } from '../testing/support';
 
 function makeDemos() {
   const backend = createFakeBackend(1);
-  const demos = new FeatureDemos({
+  const demos = new TogetherDemos({
     eventBus: new EventBus(),
     backend,
     chatTransport: createFakeChatTransport(2),
@@ -54,6 +53,11 @@ it('delivers published events to the subscriber', async () => {
   await wait(0);
 
   expect(state().received).toEqual(['Ping 2 received', 'Ping 1 received']);
+
+  demos.dispose();
+  demos.publishPing();
+  await wait(0);
+  expect(state().received).toHaveLength(2);
 });
 
 it('updates the counter store', () => {

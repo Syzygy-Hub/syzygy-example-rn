@@ -67,12 +67,8 @@ import {
   InMemoryWebSocketProvider,
 } from 'syzygy-services-rn/testing';
 
-import {
-  createFakeBackend,
-  FAKE_BASE_URL,
-  FAKE_HOST,
-} from '../../features/features/data/fakeBackend';
 import type { ShowcaseEntry } from '../foundation/entries';
+import { createFakeBackend, FAKE_BASE_URL, FAKE_HOST } from '../together/fakeBackend';
 
 const get = (url: string): ReturnType<typeof createNetworkRequest> =>
   createNetworkRequest({ url, method: 'GET', headers: {} });
