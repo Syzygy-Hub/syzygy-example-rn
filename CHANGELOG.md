@@ -14,8 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 ### Added
 - Activity: a paged list with pull to refresh
 - Home greets the user by name, from `GET /me`
+- Assistant: a chat with a streamed reply, stop, retry and a tool that changes the theme
+- AI Settings: Demo, OpenAI-style, Claude or Custom, with the key in the Keychain or Keystore
 - Appearance in Settings: System, Light or Dark, kept across restarts
-- Dependency: `@react-native-async-storage/async-storage` 3.2.1, for the Demo mode and appearance choices only; it needs the `AsyncStorage_kspVersion` line in `android/gradle.properties`
+- Dependency: `@react-native-async-storage/async-storage` 3.2.1, for settings that are not secret; it needs the `AsyncStorage_kspVersion` line in `android/gradle.properties`
 
 ### Changed
 - Android builds use NDK 28.2.13676358

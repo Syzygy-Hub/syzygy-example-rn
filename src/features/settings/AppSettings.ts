@@ -17,7 +17,10 @@ export class AppSettings {
   );
   private demoMode = true;
 
-  constructor(private readonly storage: StorageProvider) {}
+  constructor(
+    private readonly storage: StorageProvider,
+    private readonly reportError: (error: Error) => void = () => {},
+  ) {}
 
   /** On unless it was turned off. Change it with `switchDemoMode`. */
   get isDemoMode(): boolean {
@@ -36,10 +39,13 @@ export class AppSettings {
     await this.storage.set(isOn, DEMO_MODE_KEY);
   }
 
-  /** Changes the look at once, then saves it. */
+  /**
+   * Changes the look at once, then saves it. Never rejects: the look has changed
+   * even if it could not be saved for the next start.
+   */
   async setAppearance(choice: AppearanceChoice): Promise<void> {
     this.applyAppearance(choice);
-    await this.storage.set(choice, APPEARANCE_KEY);
+    await this.storage.set(choice, APPEARANCE_KEY).catch(this.reportError);
   }
 
   /** App-wide, so the theme, the status bar and the navigator all follow. */

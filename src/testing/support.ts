@@ -1,4 +1,5 @@
 /** Fakes shared by the tests. Not part of the app. */
+import type { HttpTransport, TransportRequest } from 'syzygy-ai-rn';
 import { FetchFunction, utf8Decode, utf8Encode } from 'syzygy-services-rn';
 import type { SecureStoreAdapter } from 'syzygy-services-rn';
 import { InMemoryStorageProvider } from 'syzygy-services-rn/testing';
@@ -74,3 +75,23 @@ export async function realMode(overrides: AppOverrides = {}): Promise<AppOverrid
 }
 
 export const wait = (ms = 20): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** An AI server that answers every request with the same status and body. */
+export function fakeAITransport(
+  status: number,
+  body: string,
+): { transport: HttpTransport; requests: TransportRequest[] } {
+  const requests: TransportRequest[] = [];
+  const transport: HttpTransport = {
+    send(request, handlers) {
+      requests.push(request);
+      const timer = setTimeout(() => {
+        handlers.onHead(status, { 'content-type': 'text/event-stream' });
+        handlers.onText(body);
+        handlers.onComplete();
+      }, 0);
+      return () => clearTimeout(timer);
+    },
+  };
+  return { transport, requests };
+}

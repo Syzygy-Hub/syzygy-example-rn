@@ -18,8 +18,9 @@ A full app (React Native, TypeScript) on the Syzygy libraries, built on the [Syz
 | Sign in | Email and password; in Demo mode, one button fills in the demo account | [`src/features/auth`](src/features/auth) |
 | Home | A greeting from `GET /me`, and the way to every other screen | [`src/features/home`](src/features/home) |
 | Activity | `GET /items` as a paged list with pull to refresh | [`src/features/activity`](src/features/activity) |
+| Assistant | A chat with a streamed reply, and a tool that changes the theme | [`src/features/assistant`](src/features/assistant) |
 | Showcase | "Together", then one page for each library | [`src/showcase`](src/showcase) |
-| Settings | Demo mode, appearance, about, sign out | [`src/features/settings`](src/features/settings) |
+| Settings | Demo mode, appearance, AI Settings, about, sign out | [`src/features/settings`](src/features/settings) |
 
 Nothing in `src/features` uses anything in `src/showcase`.
 
@@ -28,6 +29,18 @@ Nothing in `src/features` uses anything in `src/showcase`.
 On at the first start, in debug and release builds. A server inside the app ([`src/demo`](src/demo)) then answers every request, so nothing leaves the device, and a "Demo" strip shows above every screen. Sign in with `demo@syzygy.dev` / `demo1234`.
 
 Turn it off in Settings. That signs the demo user out, removes the demo data and uses your own server. A real session is kept, unused, while Demo mode is on.
+
+## Assistant and AI Settings
+
+The assistant works without a key: it then uses the demo assistant, which runs on the device. Try "dark mode". To use a real service, turn Demo mode off and open **Settings**, then **AI Settings**.
+
+| Provider | Fields |
+|---|---|
+| OpenAI-style | Base URL, model, API key |
+| Claude | Model, API key |
+| Custom | URL, model, API key; [`customService.ts`](src/features/assistant/customService.ts) is the template to change for your service |
+
+While Demo mode is on, the demo assistant is always used, whatever is saved. The key is kept in the Keychain or Keystore, never shown or logged, and "Remove key" deletes it. A key stored on a device can still be extracted: a production app should call its own server.
 
 ## Requirements
 
@@ -60,7 +73,7 @@ Set the URLs in [`src/config/environment.ts`](src/config/environment.ts) and tur
 
 ### Storage
 
-Tokens are kept in the Keychain or Keystore (`react-native-keychain`). The Demo mode and appearance choices are kept in ordinary storage with [`@react-native-async-storage/async-storage`](https://github.com/react-native-async-storage/async-storage), which is not encrypted and holds nothing secret.
+Tokens and API keys are kept in the Keychain or Keystore (`react-native-keychain`). The Demo mode and appearance choices, and the AI settings without the key, are kept in ordinary storage with [`@react-native-async-storage/async-storage`](https://github.com/react-native-async-storage/async-storage), which is not encrypted and holds nothing secret.
 
 ## Release
 

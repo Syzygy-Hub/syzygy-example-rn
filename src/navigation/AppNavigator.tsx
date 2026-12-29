@@ -1,7 +1,7 @@
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import React, { useSyncExternalStore } from 'react';
-import { StyleSheet, useColorScheme, View } from 'react-native';
+import { KeyboardAvoidingView, StyleSheet, useColorScheme } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LoadingView, useSyzygyTheme } from 'syzygy-ui-rn';
 
@@ -9,8 +9,10 @@ import { DemoBadge } from '../demo/DemoBadge';
 import { switchingStore } from '../demo/switchDemoMode';
 import { AppContainer, DI_KEYS, getAuthService } from '../di/AppModule';
 import { ActivityScreen } from '../features/activity/ActivityScreen';
+import { AssistantScreen } from '../features/assistant/AssistantScreen';
 import { SignInScreen } from '../features/auth/SignInScreen';
 import { HomeScreen } from '../features/home/HomeScreen';
+import { AISettingsScreen } from '../features/settings/AISettingsScreen';
 import type { AppSettings } from '../features/settings/AppSettings';
 import { SettingsScreen } from '../features/settings/SettingsScreen';
 import { AIShowcaseScreen } from '../showcase/ai/AIShowcaseScreen';
@@ -26,7 +28,9 @@ export type RootStackParamList = {
   SignIn: undefined;
   Home: undefined;
   Activity: undefined;
+  Assistant: undefined;
   Settings: undefined;
+  AISettings: undefined;
   Showcase: undefined;
   Together: undefined;
   Foundation: undefined;
@@ -66,6 +70,7 @@ function Screens(): React.JSX.Element {
           <>
             <Stack.Screen name="Home" component={HomeScreen} />
             <Stack.Screen name="Activity" component={ActivityScreen} />
+            <Stack.Screen name="Assistant" component={AssistantScreen} />
             <Stack.Screen name="Showcase" component={ShowcaseListScreen} />
             <Stack.Screen name="Together" component={TogetherScreen} />
             <Stack.Screen name="Foundation" component={FoundationShowcaseScreen} />
@@ -77,8 +82,9 @@ function Screens(): React.JSX.Element {
         ) : (
           <Stack.Screen name="SignIn" component={SignInScreen} />
         )}
-        {/* The key closes this screen when the user signs in or out. */}
+        {/* The key closes these screens when the user signs in or out. */}
         <Stack.Screen name="Settings" component={SettingsScreen} navigationKey={status} />
+        <Stack.Screen name="AISettings" component={AISettingsScreen} navigationKey={status} />
       </Stack.Navigator>
     </NavigationContainer>
   );
@@ -92,13 +98,14 @@ function AppNavigator(): React.JSX.Element {
   }
   const { isDemoMode } = AppContainer.resolve<AppSettings>(DI_KEYS.appSettings);
   return (
-    <View key={rebuilds} style={styles.fill}>
+    // Around everything, because it measures the keyboard from the top of the window.
+    <KeyboardAvoidingView key={rebuilds} behavior="padding" style={styles.fill}>
       {isDemoMode ? <DemoBadge /> : null}
       {/* Measures again below the badge, so the screens do not leave the top space twice. */}
       <SafeAreaProvider style={styles.fill}>
         <Screens />
       </SafeAreaProvider>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

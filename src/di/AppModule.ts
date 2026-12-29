@@ -5,7 +5,7 @@
  */
 import { AppState } from 'react-native';
 import { FakeLLMProvider, InMemoryMemoryManager } from 'syzygy-ai-rn';
-import type { LLMProvider } from 'syzygy-ai-rn';
+import type { HttpTransport, LLMProvider, MemoryManager } from 'syzygy-ai-rn';
 import {
   AppLifecycleTracker,
   ConfigRegistry,
@@ -35,6 +35,9 @@ import { resolveBaseUrl } from '../config/server';
 import { NoopCrashReporter } from '../crash/crashReporting';
 import { DEMO_BASE_URL, DemoBackend } from '../demo/DemoBackend';
 import { ActivityStore } from '../features/activity/ActivityStore';
+import { AISettingsStore } from '../features/assistant/aiSettings';
+import { AssistantConfiguration } from '../features/assistant/AssistantConfiguration';
+import { AssistantStore } from '../features/assistant/AssistantStore';
 import { AuthService } from '../features/auth/AuthService';
 import { ProfileStore } from '../features/home/ProfileStore';
 import { AppSettings } from '../features/settings/AppSettings';
@@ -69,6 +72,8 @@ export const DI_KEYS = {
   authService: 'authService',
   profileStore: 'profileStore',
   activityStore: 'activityStore',
+  assistantConfiguration: 'assistantConfiguration',
+  assistantStore: 'assistantStore',
 } as const;
 
 /** Replacements used by tests. */
@@ -78,8 +83,10 @@ export interface AppOverrides {
   storage?: StorageProvider;
   secureStore?: SecureStoreAdapter;
   fetch?: FetchFunction;
-  /** How long the demo backend waits before it answers. */
+  /** How long the demo backend and the demo assistant wait before each piece. */
   demoDelayMs?: number;
+  /** How the assistant reaches a real provider. Demo mode never uses it. */
+  aiTransport?: HttpTransport;
 }
 
 /** Drops analytics events. Release builds use it until you register your own. */
@@ -128,7 +135,10 @@ export function registerDependencies(overrides: AppOverrides = {}): void {
   singleton(DI_KEYS.storage, () => overrides.storage ?? asyncStorageProvider);
   singleton(
     DI_KEYS.appSettings,
-    (c) => new AppSettings(c.resolve<StorageProvider>(DI_KEYS.storage)),
+    (c) =>
+      new AppSettings(c.resolve<StorageProvider>(DI_KEYS.storage), (error) =>
+        crashReporter.recordError(error),
+      ),
   );
   // Demo tokens have names of their own, so a real session is kept while Demo mode is on.
   const realSecureStore = overrides.secureStore ?? keychainSecureStore;
@@ -188,7 +198,10 @@ export function registerDependencies(overrides: AppOverrides = {}): void {
   singleton(DI_KEYS.router, () => new Router());
 
   // AI: the fake provider needs no key or network.
-  singleton<LLMProvider>(DI_KEYS.llmProvider, () => new FakeLLMProvider());
+  singleton<LLMProvider>(
+    DI_KEYS.llmProvider,
+    () => new FakeLLMProvider({ delayMs: overrides.demoDelayMs }),
+  );
   singleton(DI_KEYS.memoryManager, () => new InMemoryMemoryManager());
 
   // The app's own services and data.
@@ -210,6 +223,23 @@ export function registerDependencies(overrides: AppOverrides = {}): void {
     DI_KEYS.activityStore,
     (c) => new ActivityStore(c.resolve(DI_KEYS.apiClient), c.resolve(DI_KEYS.apiBaseUrl)),
   );
+  singleton(DI_KEYS.assistantConfiguration, (c) => {
+    // API keys have names of their own, untouched by sign-out and Demo mode.
+    const keys = new SecureStorageProvider(prefixedSecureStore(realSecureStore, 'ai.'));
+    return new AssistantConfiguration({
+      isDemoMode: isDemo(c),
+      store: new AISettingsStore(c.resolve<StorageProvider>(DI_KEYS.storage), keys),
+      demoProvider: c.resolve<LLMProvider>(DI_KEYS.llmProvider),
+      transport: overrides.aiTransport,
+    });
+  });
+  singleton(DI_KEYS.assistantStore, (c) => {
+    const configuration = c.resolve<AssistantConfiguration>(DI_KEYS.assistantConfiguration);
+    const settings = c.resolve<AppSettings>(DI_KEYS.appSettings);
+    const store = new AssistantStore(configuration, (choice) => settings.setAppearance(choice));
+    configuration.onProviderChange = store.clear;
+    return store;
+  });
 }
 
 export function getAuthService(): AuthService {
@@ -222,12 +252,15 @@ export async function bootstrap(overrides?: AppOverrides): Promise<void> {
   registerDependencies(overrides);
   AppContainer.resolve<AppLifecycleTracker>(DI_KEYS.appLifecycleTracker);
   await AppContainer.resolve<AppSettings>(DI_KEYS.appSettings).load();
+  await AppContainer.resolve<AssistantConfiguration>(DI_KEYS.assistantConfiguration).load();
   const auth = getAuthService();
   // However the user is signed out, nothing of theirs stays behind.
   auth.subscribe(() => {
     if (auth.getStatus() === 'signedOut') {
       AppContainer.resolve<ProfileStore>(DI_KEYS.profileStore).clear();
       AppContainer.resolve<ActivityStore>(DI_KEYS.activityStore).clear();
+      AppContainer.resolve<AssistantStore>(DI_KEYS.assistantStore).clear();
+      AppContainer.resolve<MemoryManager>(DI_KEYS.memoryManager).clear();
     }
   });
   await auth.restore();
@@ -235,6 +268,7 @@ export async function bootstrap(overrides?: AppOverrides): Promise<void> {
 
 /** Stops the present dependencies and builds new ones, for a change of Demo mode. */
 export async function rebuildDependencies(): Promise<void> {
+  AppContainer.resolve<AssistantStore>(DI_KEYS.assistantStore).clear();
   AppContainer.resolve<AuthenticatedNetworkClient>(DI_KEYS.apiClient).dispose();
   AppContainer.resolve<FetchNetworkClient>(DI_KEYS.networkClient).dispose();
   disposers.splice(0).forEach((dispose) => dispose());

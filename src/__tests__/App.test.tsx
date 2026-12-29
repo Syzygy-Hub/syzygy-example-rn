@@ -96,6 +96,24 @@ it('goes through every screen with the demo account', async () => {
   await press('Back');
   expect(shown()).toContain('Hello, Demo User');
 
+  await press('Assistant');
+  expect(shown()).toEqual(
+    expect.arrayContaining(['Using: Demo assistant', 'Ask something, or try "dark mode".']),
+  );
+  type('Message', 'dark mode');
+  await press('Send');
+  expect(shown()).toEqual(expect.arrayContaining(['Switching to dark mode.', 'Done.']));
+  expect(shown()).not.toContain('Stop');
+  type('Message', 'hello');
+  const [send] = app.root.findAll((node) => node.props.title === 'Send' && node.props.onPress);
+  await act(async () => send.props.onPress());
+  expect(shown()).toContain('Stop');
+  await press('Stop');
+  expect(shown()).toContain('Send');
+  await press('Clear chat');
+  expect(shown()).toContain('Ask something, or try "dark mode".');
+  await press('Back');
+
   await press('Showcase');
   for (const page of ['Together', 'Foundation', 'Core', 'Services', 'UI', 'AI']) {
     await press(`${page}, ${shown()[shown().indexOf(page) + 1]}`);
@@ -106,6 +124,9 @@ it('goes through every screen with the demo account', async () => {
   await press('Back');
 
   await press('Settings');
+  await press('AI Settings, Using: Demo assistant');
+  expect(shown()).toContain('Demo mode is on, so the demo assistant is used.');
+  await press('Back');
   expect(shown()).toEqual(expect.arrayContaining(['Version', '3.5.7', 'Server', 'Debug']));
   await press('Sign out');
   expect(shown()).toContain('Use the demo account');

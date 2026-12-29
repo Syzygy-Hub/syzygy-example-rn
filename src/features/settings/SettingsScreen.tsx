@@ -3,7 +3,6 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ConfigRegistry } from 'syzygy-core-rn';
-import type { CrashReporter } from 'syzygy-services-rn';
 import {
   AppBar,
   BackButton,
@@ -22,6 +21,8 @@ import { switchDemoMode } from '../../demo/switchDemoMode';
 import { AppContainer, DI_KEYS, getAuthService } from '../../di/AppModule';
 import type { RootStackParamList } from '../../navigation/AppNavigator';
 import { useStore } from '../../state/useStore';
+import { choiceLabel } from '../assistant/AssistantConfiguration';
+import type { AssistantConfiguration } from '../assistant/AssistantConfiguration';
 
 import { APPEARANCES } from './AppSettings';
 import type { AppearanceChoice, AppSettings } from './AppSettings';
@@ -49,16 +50,9 @@ export function SettingsScreen({
   const settings = AppContainer.resolve<AppSettings>(DI_KEYS.appSettings);
   const { environment } = AppContainer.resolve<ConfigRegistry>(DI_KEYS.configRegistry);
   const appearance = useStore(settings.appearance);
+  const assistant = AppContainer.resolve<AssistantConfiguration>(DI_KEYS.assistantConfiguration);
+  useStore(assistant.state);
   const [isAsking, setAsking] = useState(false);
-
-  const changeAppearance = (choice: AppearanceChoice): void => {
-    // The look has changed even if it could not be saved for the next start.
-    settings
-      .setAppearance(choice)
-      .catch((error: Error) =>
-        AppContainer.resolve<CrashReporter>(DI_KEYS.crashReporter).recordError(error),
-      );
-  };
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: theme.colors.background }]}>
@@ -76,9 +70,14 @@ export function SettingsScreen({
             options={[...APPEARANCES]}
             optionTitle={(choice) => APPEARANCE_TITLES[choice]}
             selection={appearance}
-            onSelectionChange={changeAppearance}
+            onSelectionChange={(choice) => settings.setAppearance(choice)}
           />
         </View>
+        <ListRow
+          title="AI Settings"
+          subtitle={choiceLabel(assistant.choice)}
+          onPress={() => navigation.navigate('AISettings')}
+        />
         <SectionHeader title="About" />
         <ListRow title="Version" subtitle={version} />
         <ListRow

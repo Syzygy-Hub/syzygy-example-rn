@@ -54,6 +54,7 @@ export function HomeScreen({
           ) : null}
         </View>
         <ListRow title="Activity" onPress={() => navigation.navigate('Activity')} />
+        <ListRow title="Assistant" onPress={() => navigation.navigate('Assistant')} />
         <ListRow title="Showcase" onPress={() => navigation.navigate('Showcase')} />
         <ListRow title="Settings" onPress={() => navigation.navigate('Settings')} />
       </ScrollView>

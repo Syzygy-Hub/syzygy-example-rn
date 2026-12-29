@@ -1,12 +1,11 @@
 import type { StackScreenProps } from '@react-navigation/stack';
 import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   AppBar,
   GhostButton,
   InlineAlert,
-  KeyboardAvoidingScrollView,
   PrimaryButton,
   SecondaryButton,
   SecureInput,
@@ -72,38 +71,36 @@ export function SignInScreen({
           />
         }
       />
-      <KeyboardAvoidingScrollView>
-        <View style={styles.content}>
-          <TextInput
-            label="Email"
-            value={email}
-            onChangeText={setEmail}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="email-address"
-            textContentType="username"
-            editable={!isSubmitting}
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <TextInput
+          label="Email"
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="email-address"
+          textContentType="username"
+          editable={!isSubmitting}
+        />
+        <SecureInput
+          label="Password"
+          value={password}
+          onChangeText={setPassword}
+          textContentType="password"
+          returnKeyType="done"
+          onSubmitEditing={submit}
+          editable={!isSubmitting}
+        />
+        {error ? <InlineAlert variant="error" message={error} /> : null}
+        <PrimaryButton title="Sign in" onPress={submit} loading={isSubmitting} />
+        {isDemoMode ? (
+          <SecondaryButton
+            title="Use the demo account"
+            onPress={fillInDemoAccount}
+            disabled={isSubmitting}
           />
-          <SecureInput
-            label="Password"
-            value={password}
-            onChangeText={setPassword}
-            textContentType="password"
-            returnKeyType="done"
-            onSubmitEditing={submit}
-            editable={!isSubmitting}
-          />
-          {error ? <InlineAlert variant="error" message={error} /> : null}
-          <PrimaryButton title="Sign in" onPress={submit} loading={isSubmitting} />
-          {isDemoMode ? (
-            <SecondaryButton
-              title="Use the demo account"
-              onPress={fillInDemoAccount}
-              disabled={isSubmitting}
-            />
-          ) : null}
-        </View>
-      </KeyboardAvoidingScrollView>
+        ) : null}
+      </ScrollView>
     </SafeAreaView>
   );
 }
