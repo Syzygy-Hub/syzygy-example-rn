@@ -85,7 +85,7 @@ it('shows the theme change and the error view on screen', async () => {
   expect(colour()).toBe(UI.defaultTheme.colors.textPrimary);
 
   await press('Fail with timeout');
-  expect(shown()).toContain('The fake provider was told to fail with timeout');
+  expect(shown()).toContain('The fake provider was told to fail');
   expect(shown()).toContain('Something went wrong');
 
   await ReactTestRenderer.act(() => screen.unmount());

@@ -4,6 +4,7 @@
  */
 import type React from 'react';
 import {
+  areLoadStatesEqual,
   analyticsEventsEqual,
   analyticsValuesEqual,
   appendPage,
@@ -116,8 +117,15 @@ export function createFoundationEntries(): ShowcaseEntry[] {
     {
       title: 'LoadState',
       description: 'Screen state that keeps the last value during a refresh or failure.',
-      covers: ['LoadState'],
+      covers: ['LoadState', 'areLoadStatesEqual'],
       actions: [
+        {
+          label: 'Compare two failures',
+          run: () => {
+            const failed = () => LoadState.failed<string>(new SyzygyFoundationError('timeout'));
+            return `Same error, same state: ${areLoadStatesEqual(failed(), failed())}`;
+          },
+        },
         {
           label: 'Start loading',
           run: () => {
