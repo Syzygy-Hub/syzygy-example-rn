@@ -1,8 +1,6 @@
 {
   "sharedWithBase": [
     ".bundle/config",
-    ".eslintignore",
-    ".eslintrc.json",
     ".gitignore",
     ".prettierrc",
     ".watchmanconfig",
@@ -25,6 +23,7 @@
     "android/gradlew.bat",
     "android/settings.gradle",
     "babel.config.js",
+    "eslint.config.mjs",
     "index.js",
     "ios/.xcode.env",
     "ios/Podfile",
