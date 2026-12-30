@@ -1,4 +1,3 @@
-/* eslint-env jest */
 // In-memory stand-in for the native keychain.
 jest.mock('react-native-keychain', () => {
   const values = new Map();
