@@ -42,3 +42,8 @@ require('react-native').NativeModules.ShowcaseImageServer = {
   start: async () => 50123,
   stop: () => {},
 };
+
+// The preset's window has very large text, which has layouts of its own.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { Dimensions } = require('react-native');
+Dimensions.set({ window: { ...Dimensions.get('window'), fontScale: 1 } });

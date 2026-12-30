@@ -14,6 +14,7 @@ Requires the Syzygy 3.5.7 libraries; the pins stay at 3.5.0 until 3.5.7 is publi
 - Assistant: a chat with a streamed reply, stop, retry, and a tool that changes the theme
 - AI Settings: Demo, OpenAI-style, Claude or Custom, with the key in the Keychain or Keystore
 - Appearance (System, Light, Dark), kept across restarts
+- Layouts for very large text: only the arrow of Back, and lists instead of segmented controls
 - Showcase: every public feature of the five libraries, with a gallery of every UI component
 - `showcase-coverage.json`: the files shared with Base, and the public names that are not shown, with reasons
 - Tests that open every showcase entry and use its first control

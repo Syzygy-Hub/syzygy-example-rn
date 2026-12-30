@@ -74,6 +74,7 @@ src/
 ├── di/               The composition root: every registration
 ├── config/           API base URLs
 ├── navigation/       The navigation shell
+├── components/       Pieces several screens use; they adapt to large text
 ├── crash/, storage/  Crash hook; Keychain, Keystore and ordinary storage
 ├── network/, state/  Error messages for screens; the store hook
 ├── demo/             Demo mode: backend, badge and switch

@@ -1,6 +1,6 @@
 /** Every other component, live, with its main states. */
 import React, { useState } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import {
   Accordion,
   ActionSheet,
@@ -72,13 +72,19 @@ const styles = StyleSheet.create({
   stack: { gap: spacing.md },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   icon: { fontSize: 20 },
-  box: { height: 160 },
+  fill: { flex: 1 },
+  belowAbout: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
   page: { padding: spacing.lg },
 });
 
 function Icon({ children, color }: { children: string; color?: string }): React.JSX.Element {
   const { colors } = useSyzygyTheme().theme;
-  return <Text style={[styles.icon, { color: color ?? colors.primary }]}>{children}</Text>;
+  return (
+    // The components around an icon keep their size, so the icon does too.
+    <Text allowFontScaling={false} style={[styles.icon, { color: color ?? colors.primary }]}>
+      {children}
+    </Text>
+  );
 }
 
 export function ButtonsDemo(): React.JSX.Element {
@@ -116,9 +122,10 @@ export function ButtonsDemo(): React.JSX.Element {
   );
 }
 
-export function FeedbackDemo(): React.JSX.Element {
+export function FeedbackDemo({ about }: { about: React.ReactNode }): React.JSX.Element {
   const [isShown, setShown] = useState(false);
   const [message, setMessage] = useState('Nothing yet');
+  const [areaMessage, setAreaMessage] = useState('Nothing yet');
   const [progress, setProgress] = useState(0.4);
   const [isRefreshing, setRefreshing] = useState(false);
   const refresh = (): void => {
@@ -129,57 +136,59 @@ export function FeedbackDemo(): React.JSX.Element {
     }, 600);
   };
   return (
-    <View style={styles.stack}>
-      <PrimaryButton title="Show a snackbar" onPress={() => setShown(true)} />
-      <Snackbar
-        message="Message archived"
-        actionLabel="Undo"
-        onAction={() => setMessage('Undone')}
-        isVisible={isShown}
-        onDismiss={() => setShown(false)}
-      />
-      <Result>{message}</Result>
-      <Group title="Messages">
-        {(['info', 'success', 'warning', 'error'] as const).map((variant) => (
-          <InlineAlert key={variant} variant={variant} message={`An alert: ${variant}`} />
-        ))}
-        {(['success', 'warning', 'error'] as const).map((variant) => (
-          <ToastView key={variant} variant={variant} message={`A toast: ${variant}`} />
-        ))}
-        <NetworkStatusBanner isOffline />
-      </Group>
-      <Group title="Progress">
-        <ProgressBar progress={progress} />
-        <View style={styles.row}>
-          <CircularProgress progress={progress} />
-          <CircularProgress />
-          <SkeletonView shape="circle" width={48} height={48} />
-          <SkeletonView width={120} height={20} />
-        </View>
-        <SecondaryButton
-          title="More progress"
-          onPress={() => setProgress((now) => (now >= 1 ? 0 : Math.min(1, now + 0.2)))}
+    <PullToRefresh style={styles.fill} refreshing={isRefreshing} onRefresh={refresh}>
+      {about}
+      <View style={[styles.stack, styles.belowAbout]}>
+        <Line>Pull this page down to refresh</Line>
+        <PrimaryButton title="Show a snackbar" onPress={() => setShown(true)} />
+        <Snackbar
+          message="Message archived"
+          actionLabel="Undo"
+          onAction={() => setMessage('Undone')}
+          isVisible={isShown}
+          onDismiss={() => setShown(false)}
         />
-        <LoadingView message="Loading orders" />
-      </Group>
-      <Group title="Whole areas">
-        <EmptyStateView
-          icon={<Icon>☆</Icon>}
-          title="No favourites"
-          subtitle="Tap a star to add one."
-          ctaLabel="Add one"
-          onCtaPress={() => setMessage('Added')}
-        />
-        <ErrorStateView
-          title="Could not load"
-          subtitle="The server did not answer."
-          onRetryPress={() => setMessage('Tried again')}
-        />
-        <PullToRefresh style={styles.box} refreshing={isRefreshing} onRefresh={refresh}>
-          <Line>Pull this area down to refresh</Line>
-        </PullToRefresh>
-      </Group>
-    </View>
+        <Result>{message}</Result>
+        <Group title="Messages">
+          {(['info', 'success', 'warning', 'error'] as const).map((variant) => (
+            <InlineAlert key={variant} variant={variant} message={`An alert: ${variant}`} />
+          ))}
+          {(['success', 'warning', 'error'] as const).map((variant) => (
+            <ToastView key={variant} variant={variant} message={`A toast: ${variant}`} />
+          ))}
+          <NetworkStatusBanner isOffline />
+        </Group>
+        <Group title="Progress">
+          <ProgressBar progress={progress} />
+          <View style={styles.row}>
+            <CircularProgress progress={progress} />
+            <CircularProgress />
+            <SkeletonView shape="circle" width={48} height={48} />
+            <SkeletonView width={120} height={20} />
+          </View>
+          <SecondaryButton
+            title="More progress"
+            onPress={() => setProgress((now) => (now >= 1 ? 0 : Math.min(1, now + 0.2)))}
+          />
+          <LoadingView message="Loading orders" />
+        </Group>
+        <Group title="Whole areas">
+          <EmptyStateView
+            icon={<Icon>☆</Icon>}
+            title="No favourites"
+            subtitle="Tap a star to add one."
+            ctaLabel="Add one"
+            onCtaPress={() => setAreaMessage('Added')}
+          />
+          <ErrorStateView
+            title="Could not load"
+            subtitle="The server did not answer."
+            onRetryPress={() => setAreaMessage('Tried again')}
+          />
+          <Result>{areaMessage}</Result>
+        </Group>
+      </View>
+    </PullToRefresh>
   );
 }
 
@@ -412,6 +421,7 @@ export function OverlaysDemo(): React.JSX.Element {
 }
 
 export function LayoutDemo(): React.JSX.Element {
+  const box = { height: 160 * useWindowDimensions().fontScale };
   const [isNarrow, setNarrow] = useState(false);
   const [text, setText] = useState('');
   return (
@@ -440,19 +450,19 @@ export function LayoutDemo(): React.JSX.Element {
         ))}
       </Group>
       <Group title="Sticky header">
-        <StickyHeader style={styles.box} header={<SectionHeader title="Stays at the top" />}>
+        <StickyHeader style={box} header={<SectionHeader title="Stays at the top" />}>
           {[1, 2, 3, 4, 5, 6].map((n) => (
             <ListRow key={n} title={`Row ${n}`} />
           ))}
         </StickyHeader>
       </Group>
       <Group title="Keyboard and safe area">
-        <View style={styles.box}>
+        <View style={box}>
           <KeyboardAvoidingScrollView>
             <TextInput label="Stays above the keyboard" value={text} onChangeText={setText} />
           </KeyboardAvoidingScrollView>
         </View>
-        <View style={styles.box}>
+        <View style={box}>
           <SafeAreaWrapper>
             <Line>Keeps clear of the notch when it fills the screen</Line>
           </SafeAreaWrapper>

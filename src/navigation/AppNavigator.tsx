@@ -82,13 +82,19 @@ function Screens(): React.JSX.Element {
 /** The navigation shell, themed from the UI library, with the Demo badge above it. */
 function AppNavigator(): React.JSX.Element {
   const { isSwitching, rebuilds } = useStore(switchingStore);
+  const { colors } = useSyzygyTheme().theme;
   if (isSwitching) {
     return <LoadingView style={styles.fill} />;
   }
   const { isDemoMode } = AppContainer.resolve<AppSettings>(DI_KEYS.appSettings);
   return (
     // Around everything, because it measures the keyboard from the top of the window.
-    <KeyboardAvoidingView key={rebuilds} behavior="padding" style={styles.fill}>
+    <KeyboardAvoidingView
+      key={rebuilds}
+      behavior="padding"
+      // Shows beside the rounded corners of the keyboard.
+      style={[styles.fill, { backgroundColor: colors.background }]}
+    >
       {isDemoMode ? <DemoBadge /> : null}
       {/* Measures again below the badge, so the screens do not leave the top space twice. */}
       <SafeAreaProvider style={styles.fill}>

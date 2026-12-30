@@ -7,12 +7,12 @@ import {
   InlineAlert,
   PrimaryButton,
   SecondaryButton,
-  SegmentedControl,
   spacing,
   SyzygyThemeOverride,
   useSyzygyTheme,
 } from 'syzygy-ui-rn';
 
+import { ChoicePicker } from '../../components/ChoicePicker';
 import { AppContainer, DI_KEYS } from '../../di/AppModule';
 import { useStore } from '../../state/useStore';
 import { Line, Result } from '../parts';
@@ -148,8 +148,9 @@ function ThemePreview(): React.JSX.Element {
 
   return (
     <View style={styles.stack}>
-      <SegmentedControl
-        options={[...THEME_CHOICES]}
+      <ChoicePicker
+        label="Theme"
+        options={THEME_CHOICES}
         optionTitle={(option) => THEME_TITLES[option]}
         selection={choice}
         onSelectionChange={setChoice}

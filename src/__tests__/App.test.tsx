@@ -1,7 +1,7 @@
 import React from 'react';
-import { Modal, Switch, Text } from 'react-native';
+import { Dimensions, Modal, Switch, Text } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
-import { PagedList } from 'syzygy-ui-rn';
+import { Dropdown, PagedList, SegmentedControl } from 'syzygy-ui-rn';
 
 import App from '../../App';
 import { AppContainer } from '../di/AppModule';
@@ -139,6 +139,26 @@ it('goes through every screen with the demo account', async () => {
   expect(shown()).toContain('Use the demo account');
   expect(shown()).not.toContain('Hello, Demo User');
   expect(fetchSpy).not.toHaveBeenCalled();
+}, 60000);
+
+it('makes room for very large text', async () => {
+  const window = Dimensions.get('window');
+  Dimensions.set({ window: { ...window, fontScale: 3 } });
+  try {
+    await launch();
+    await press('Use the demo account');
+    await press('Sign in');
+    await press('Assistant');
+    expect(shown()).toEqual(expect.arrayContaining(['Using: Demo assistant', 'Clear chat']));
+    expect(shown()).not.toContain('Back');
+    await press('Back');
+    await press('Settings');
+    expect(app.root.findAllByType(SegmentedControl)).toHaveLength(0);
+    expect(app.root.findByType(Dropdown).props.label).toBe('Theme');
+    await press('Sign out');
+  } finally {
+    Dimensions.set({ window });
+  }
 }, 60000);
 
 it('asks before turning Demo mode off, then shows Sign in without the badge', async () => {

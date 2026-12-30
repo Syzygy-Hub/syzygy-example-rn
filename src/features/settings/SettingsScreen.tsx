@@ -4,19 +4,18 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ConfigRegistry } from 'syzygy-core-rn';
 import {
-  AppBar,
-  BackButton,
   ConfirmDialog,
   DestructiveButton,
   ListRow,
   SectionHeader,
-  SegmentedControl,
   spacing,
   ToggleSwitch,
   useSyzygyTheme,
 } from 'syzygy-ui-rn';
 
 import { version } from '../../../package.json';
+import { ChoicePicker } from '../../components/ChoicePicker';
+import { ScreenHeader } from '../../components/ScreenHeader';
 import { switchDemoMode } from '../../demo/switchDemoMode';
 import { AppContainer, DI_KEYS, getAuthService } from '../../di/AppModule';
 import type { RootStackParamList } from '../../navigation/AppNavigator';
@@ -56,7 +55,7 @@ export function SettingsScreen({
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <AppBar title="Settings" leading={<BackButton onPress={navigation.goBack} />} />
+      <ScreenHeader title="Settings" onBack={navigation.goBack} />
       <ScrollView>
         <ToggleSwitch
           style={styles.section}
@@ -66,8 +65,9 @@ export function SettingsScreen({
         />
         <SectionHeader title="Appearance" />
         <View style={styles.section}>
-          <SegmentedControl
-            options={[...APPEARANCES]}
+          <ChoicePicker
+            label="Theme"
+            options={APPEARANCES}
             optionTitle={(choice) => APPEARANCE_TITLES[choice]}
             selection={appearance}
             onSelectionChange={(choice) => settings.setAppearance(choice)}

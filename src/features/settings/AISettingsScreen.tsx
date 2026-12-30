@@ -1,10 +1,8 @@
 import type { StackScreenProps } from '@react-navigation/stack';
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
-  AppBar,
-  BackButton,
   Dropdown,
   InlineAlert,
   PrimaryButton,
@@ -16,6 +14,7 @@ import {
   useSyzygyTheme,
 } from 'syzygy-ui-rn';
 
+import { ScreenHeader } from '../../components/ScreenHeader';
 import { AppContainer, DI_KEYS } from '../../di/AppModule';
 import type { RootStackParamList } from '../../navigation/AppNavigator';
 import { useStore } from '../../state/useStore';
@@ -80,6 +79,7 @@ export function AISettingsScreen({
   };
 
   const save = async (): Promise<void> => {
+    Keyboard.dismiss(); // It would cover the result.
     const values = { address: address.trim(), model: model.trim() };
     const problems: Messages = {
       model: provider !== 'demo' && !values.model ? 'Enter a model.' : undefined,
@@ -128,7 +128,7 @@ export function AISettingsScreen({
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <AppBar title="AI Settings" leading={<BackButton onPress={navigation.goBack} />} />
+      <ScreenHeader title="AI Settings" onBack={navigation.goBack} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={body}>{choiceLabel(chooseProvider(configuration.isDemoMode, saved))}</Text>
         {configuration.isDemoMode ? (

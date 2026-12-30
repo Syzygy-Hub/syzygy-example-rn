@@ -79,7 +79,8 @@ export function createUIEntries(): ShowcaseEntry[] {
     },
     {
       title: 'Dates',
-      description: 'SyzygyDateFormatter in four styles and any locale. “Now” is fixed here.',
+      description:
+        'SyzygyDateFormatter in four styles and any locale. Relative words come from your own strings; “now” is fixed here.',
       covers: ['SyzygyDateFormatter', 'FormattedDateText', 'DatePickerField'],
       render: () => <DateDemo />,
     },
@@ -114,7 +115,7 @@ export function createUIEntries(): ShowcaseEntry[] {
       description: 'PagedList: scroll for more, pull to refresh. A fake server fails page 3 once.',
       covers: ['PagedList'],
       fillsPage: true,
-      render: () => <PagedListDemo />,
+      render: (about) => <PagedListDemo about={about} />,
     },
     {
       title: 'Offline banner',
@@ -226,7 +227,8 @@ export function createUIEntries(): ShowcaseEntry[] {
         'ErrorStateView',
         'PullToRefresh',
       ],
-      render: () => <FeedbackDemo />,
+      fillsPage: true,
+      render: (about) => <FeedbackDemo about={about} />,
     },
     {
       title: 'Display',

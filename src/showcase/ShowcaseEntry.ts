@@ -14,9 +14,9 @@ export interface ShowcaseEntry {
   readonly covers: readonly string[];
   readonly actions?: readonly ShowcaseAction[];
   /** Live components, shown above the actions. */
-  readonly render?: () => React.ReactNode;
+  readonly render?: (about: React.ReactNode) => React.ReactNode;
   /** Shows a changing value while the page is open; returns how to stop. */
   readonly watch?: (show: (text: string) => void) => () => void;
-  /** Set when `render` scrolls by itself, so that it gets the whole page. */
+  /** Set when `render` scrolls by itself: it gets the whole page and shows `about` itself. */
   readonly fillsPage?: boolean;
 }

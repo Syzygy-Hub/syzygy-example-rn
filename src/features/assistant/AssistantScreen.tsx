@@ -3,8 +3,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
-  AppBar,
-  BackButton,
   GhostButton,
   LoadingView,
   PrimaryButton,
@@ -16,6 +14,8 @@ import {
   useSyzygyTheme,
 } from 'syzygy-ui-rn';
 
+import { ScreenHeader } from '../../components/ScreenHeader';
+import { useLargeText } from '../../components/useLargeText';
 import { AppContainer, DI_KEYS } from '../../di/AppModule';
 import type { RootStackParamList } from '../../navigation/AppNavigator';
 import { useStore } from '../../state/useStore';
@@ -68,6 +68,7 @@ export function AssistantScreen({
   const store = AppContainer.resolve<AssistantStore>(DI_KEYS.assistantStore);
   const { messages, isReplying, error } = useStore(store.state);
   const [input, setInput] = useState('');
+  const isLargeText = useLargeText();
   const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   // Leaving the screen stops a running reply.
@@ -80,25 +81,37 @@ export function AssistantScreen({
     }
   };
 
+  const using = (
+    <Text style={[typography.footnote, styles.using, { color: colors.textSecondary }]}>
+      {choiceLabel(choice)}
+    </Text>
+  );
+  const clearButton = (
+    <GhostButton title="Clear chat" onPress={store.clear} disabled={messages.length === 0} />
+  );
+
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
-      <AppBar
+      <ScreenHeader
         title="Assistant"
-        leading={<BackButton onPress={navigation.goBack} />}
-        trailing={
-          <GhostButton title="Clear chat" onPress={store.clear} disabled={messages.length === 0} />
-        }
+        onBack={navigation.goBack}
+        trailing={isLargeText ? null : clearButton}
       />
-      <Text style={[typography.footnote, styles.using, { color: colors.textSecondary }]}>
-        {choiceLabel(choice)}
-      </Text>
+      {isLargeText ? null : using}
       <ScrollView
         ref={list}
         style={styles.screen}
         contentContainerStyle={styles.messages}
         keyboardShouldPersistTaps="handled"
-        onContentSizeChange={() => list.current?.scrollToEnd()}
+        onContentSizeChange={() => {
+          if (messages.length > 0) {
+            list.current?.scrollToEnd();
+          }
+        }}
       >
+        {/* Large text leaves no room for these above the list. */}
+        {isLargeText ? using : null}
+        {isLargeText ? clearButton : null}
         {messages.length === 0 ? (
           <Text style={[typography.body, styles.hint, { color: colors.textSecondary }]}>
             {'Ask something, or try "dark mode".'}

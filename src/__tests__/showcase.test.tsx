@@ -268,6 +268,13 @@ it('pages through the list, with one failure to retry', async () => {
   expect(items()).toBe(15);
 });
 
+it('refreshes the feedback page', async () => {
+  await open('ui', 'Feedback');
+  await act(async () => screen.root.findByType(UI.PullToRefresh).props.onRefresh());
+  await wait(600);
+  expect(texts()).toContain('Refreshed');
+});
+
 it('switches the locale of the dates', async () => {
   await open('ui', 'Dates');
   expect(texts()).toContain('Jan 15, 2030');
@@ -312,5 +319,5 @@ it('has inputs that change what they show', async () => {
   await open('ui', 'Inputs');
   await act(async () => screen.root.findByType(Switch).props.onValueChange(true));
   await press('Large');
-  expect(texts()).toContain('Large · Small · on');
+  expect(texts()).toContain('Large · Tea · on');
 });

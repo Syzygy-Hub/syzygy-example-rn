@@ -31,6 +31,7 @@ import {
 } from 'syzygy-ui-rn';
 import type { PhoneCountry } from 'syzygy-ui-rn';
 
+import { ChoicePicker } from '../../components/ChoicePicker';
 import { Group, Result } from '../parts';
 
 const styles = StyleSheet.create({ stack: { gap: spacing.md } });
@@ -52,14 +53,8 @@ export function FormDemo(): React.JSX.Element {
   return (
     <View style={styles.stack}>
       <PrimaryButton title="Submit" onPress={() => setSubmitted(true)} />
-      <FormField label="Email" value={email} rules={EMAIL_RULES} showErrors={submitted}>
-        <TextInput
-          label=""
-          accessibilityLabel="Email"
-          autoCapitalize="none"
-          value={email}
-          onChangeText={setEmail}
-        />
+      <FormField label="Contact" value={email} rules={EMAIL_RULES} showErrors={submitted}>
+        <TextInput label="Email" autoCapitalize="none" value={email} onChangeText={setEmail} />
       </FormField>
     </View>
   );
@@ -77,7 +72,8 @@ export function DateDemo(): React.JSX.Element {
 
   return (
     <View style={styles.stack}>
-      <SegmentedControl
+      <ChoicePicker
+        label="Language"
         options={Object.keys(LOCALES) as Locale[]}
         optionTitle={(option) => LOCALES[option]}
         selection={locale}
@@ -111,6 +107,7 @@ export function PhoneDemo(): React.JSX.Element {
 }
 
 const SIZES = ['Small', 'Medium', 'Large'];
+const DRINKS = ['Tea', 'Milk', 'Ice'];
 const same = (text: string): string => text;
 
 function TextFields(): React.JSX.Element {
@@ -135,7 +132,7 @@ function TextFields(): React.JSX.Element {
 function Choices(): React.JSX.Element {
   const [isOn, setOn] = useState(false);
   const [size, setSize] = useState(SIZES[0]);
-  const [several, setSeveral] = useState([SIZES[0]]);
+  const [several, setSeveral] = useState([DRINKS[0]]);
   return (
     <Group title="Choices">
       <ToggleSwitch label="Notifications" value={isOn} onValueChange={setOn} />
@@ -148,7 +145,8 @@ function Choices(): React.JSX.Element {
           onPress={() => setSize(option)}
         />
       ))}
-      <SegmentedControl
+      <ChoicePicker
+        label="Size"
         options={SIZES}
         optionTitle={same}
         selection={size}
@@ -156,7 +154,7 @@ function Choices(): React.JSX.Element {
       />
       <SegmentedControl
         multiSelect
-        options={SIZES}
+        options={DRINKS}
         optionTitle={same}
         selection={several}
         onSelectionChange={setSeveral}

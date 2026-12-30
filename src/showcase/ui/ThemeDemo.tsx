@@ -26,7 +26,6 @@ import {
   radius,
   scrimColor,
   SecondaryButton,
-  SegmentedControl,
   sharpRadius,
   spacing,
   SyzygyThemeOverride,
@@ -36,6 +35,7 @@ import {
 } from 'syzygy-ui-rn';
 import type { SyzygyTheme, SyzygyThemeOverrides } from 'syzygy-ui-rn';
 
+import { ChoicePicker } from '../../components/ChoicePicker';
 import { Group, Result } from '../parts';
 
 /** Built from parts: any part can be replaced on its own. */
@@ -150,7 +150,8 @@ export function ThemeDemo(): React.JSX.Element {
   const [name, setName] = useState<ThemeName>('Light');
   return (
     <View style={styles.stack}>
-      <SegmentedControl
+      <ChoicePicker
+        label="Panel theme"
         options={Object.keys(THEMES) as ThemeName[]}
         optionTitle={(option) => option}
         selection={name}

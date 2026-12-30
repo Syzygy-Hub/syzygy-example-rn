@@ -2,7 +2,9 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppBar, BackButton, radius, spacing, useSyzygyTheme } from 'syzygy-ui-rn';
+import { radius, spacing, useSyzygyTheme } from 'syzygy-ui-rn';
+
+import { ScreenHeader } from '../components/ScreenHeader';
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
@@ -23,7 +25,7 @@ export function Page({
   const { colors } = useSyzygyTheme().theme;
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]}>
-      <AppBar title={title} leading={<BackButton onPress={onBack} />} />
+      <ScreenHeader title={title} onBack={onBack} />
       {children}
     </SafeAreaView>
   );

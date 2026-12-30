@@ -1,6 +1,6 @@
 /** Views driven by Foundation state: errors, load states and pages. */
 import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import {
   appendPage,
   createPage,
@@ -20,7 +20,12 @@ import {
 
 import { Line, Result } from '../parts';
 
-const styles = StyleSheet.create({ stack: { gap: spacing.sm }, list: { flex: 1 } });
+const styles = StyleSheet.create({
+  stack: { gap: spacing.sm },
+  list: { flex: 1 },
+  about: { flexGrow: 0, maxHeight: '50%' },
+  button: { marginHorizontal: spacing.md },
+});
 
 const failure = (code: SyzygyErrorCode, message: string): SyzygyError =>
   Object.assign(new Error(message), { code, severity: SyzygyErrorSeverity.Error });
@@ -83,7 +88,7 @@ export const demoPage = (pageNumber: number): Page<string> =>
   });
 
 /** Loads pages as you scroll. The third page fails the first time, to show Retry. */
-export function PagedListDemo(): React.JSX.Element {
+export function PagedListDemo({ about }: { about: React.ReactNode }): React.JSX.Element {
   const [state, setState] = useState<LoadState<Page<string>>>(LoadState.loading());
   const [hasFailed, setFailed] = useState(false);
   const [isRefreshing, setRefreshing] = useState(false);
@@ -110,7 +115,11 @@ export function PagedListDemo(): React.JSX.Element {
 
   return (
     <View style={styles.list}>
-      {state.value ? null : <SecondaryButton title="Load the first page" onPress={load} />}
+      {/* Scrolls by itself, so that very large text leaves room for the list. */}
+      <ScrollView style={styles.about}>{about}</ScrollView>
+      {state.value ? null : (
+        <SecondaryButton title="Load the first page" onPress={load} style={styles.button} />
+      )}
       {state.value ? (
         <PagedList
           style={styles.list}

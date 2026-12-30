@@ -4,8 +4,6 @@ import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SyzygyTimestamp } from 'syzygy-foundation-rn';
 import {
-  AppBar,
-  BackButton,
   InlineAlert,
   ListRow,
   PagedList,
@@ -14,6 +12,7 @@ import {
   useSyzygyTheme,
 } from 'syzygy-ui-rn';
 
+import { ScreenHeader } from '../../components/ScreenHeader';
 import { AppContainer, DI_KEYS } from '../../di/AppModule';
 import type { RootStackParamList } from '../../navigation/AppNavigator';
 import { useStore } from '../../state/useStore';
@@ -55,7 +54,7 @@ export function ActivityScreen({
 
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]}>
-      <AppBar title="Activity" leading={<BackButton onPress={navigation.goBack} />} />
+      <ScreenHeader title="Activity" onBack={navigation.goBack} />
       {refreshError ? <InlineAlert variant="error" message={refreshError.message} /> : null}
       {list.status === 'empty' ? (
         // The empty view does not scroll by itself.

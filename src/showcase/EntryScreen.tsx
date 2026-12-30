@@ -31,16 +31,13 @@ function EntryContent({ entry }: { entry: ShowcaseEntry }): React.JSX.Element {
   );
   if (entry.fillsPage) {
     return (
-      <View style={styles.fill}>
-        <View style={styles.content}>{about}</View>
-        {entry.render?.()}
-      </View>
+      <View style={styles.fill}>{entry.render?.(<View style={styles.content}>{about}</View>)}</View>
     );
   }
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {about}
-      {entry.render?.()}
+      {entry.render?.(about)}
       {entry.actions?.map((action) => (
         <SecondaryButton
           key={action.label}
