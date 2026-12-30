@@ -31,10 +31,28 @@ import {
   ValidationMode,
   ValidationPipeline,
 } from 'syzygy-core-rn';
-import type { ConfigKey, FeatureFlag, LogDestination, RNAppState } from 'syzygy-core-rn';
+import type {
+  AppLifecycleObserver,
+  CancellableTask,
+  ConfigKey,
+  DeepLinkParserOptions,
+  EventChannel,
+  EventHandler,
+  FeatureFlag,
+  FeatureFlagProvider,
+  LogDestination,
+  RNAppState,
+  Route,
+  RouteGuard,
+  SchedulerProtocol,
+  StateListener,
+  StateReducer,
+  StateSelector,
+  Unsubscribe,
+} from 'syzygy-core-rn';
 import { createSyzygyTimestamp, isRetryable, SystemTimeProvider } from 'syzygy-foundation-rn';
 
-import type { ShowcaseEntry } from '../foundation/entries';
+import type { ShowcaseEntry } from '../ShowcaseEntry';
 
 const describeError = (action: () => unknown): string => {
   try {
@@ -56,6 +74,7 @@ export function createCoreEntries(): ShowcaseEntry[] {
   config.setForEnvironment(apiUrl, 'http://localhost:3000', SyzygyEnvironment.debug);
   const newHome: FeatureFlag<boolean> = { key: 'new_home', defaultValue: false };
   const flags = new InMemoryFeatureFlagProvider();
+  const readFlag = (provider: FeatureFlagProvider): boolean => provider.value(newHome);
   let overridden = false;
 
   // Dependency injection
@@ -66,12 +85,14 @@ export function createCoreEntries(): ShowcaseEntry[] {
   container.register('scoped', Lifetime.Scoped, () => ++built);
 
   // Event bus
-  const ping = createEventChannel<number>('showcase.ping');
+  const ping: EventChannel<number> = createEventChannel('showcase.ping');
   const bus = new EventBus();
   let pings = 0;
 
   // State
-  const store = new StateStore(0, (count: number, step: number) => count + step);
+  const add: StateReducer<number, number> = (count, step) => count + step;
+  const isEven: StateSelector<number, boolean> = (count) => count % 2 === 0;
+  const store = new StateStore(0, add);
 
   // Lifecycle, fed by a fake AppState
   let emit: (state: string) => void = () => undefined;
@@ -84,23 +105,27 @@ export function createCoreEntries(): ShowcaseEntry[] {
   };
   const { tracker } = AppLifecycleTracker.fromAppState(fakeAppState);
   const seen: AppLifecycleState[] = [];
-  tracker.addObserver({ onLifecycleChange: (state) => seen.push(state) });
+  const observer: AppLifecycleObserver = { onLifecycleChange: (state) => seen.push(state) };
+  tracker.addObserver(observer);
 
   // Navigation
   const router = new Router();
-  router.addGuard({ canNavigate: (to) => to.path !== '/admin' });
-  const links = new DeepLinkParser({ ignoredHosts: ['app'] });
+  const guard: RouteGuard = { canNavigate: (to) => to.path !== '/admin' };
+  router.addGuard(guard);
+  const linkOptions: DeepLinkParserOptions = { ignoredHosts: ['app'] };
+  const links = new DeepLinkParser(linkOptions);
   links.register('/user/:id', (parameters) => ({ path: '/user', parameters }));
   const go = (path: string): string => {
-    const allowed = router.push({ path, parameters: {} });
+    const route: Route = { path, parameters: {} };
+    const allowed = router.push(route);
     return `${allowed ? 'opened' : 'blocked'} ${path} · depth: ${router.stackDepth}`;
   };
 
   return [
     {
       title: 'Errors',
-      description: 'Errors thrown by Core carry a code and a severity.',
-      covers: ['CoreError', 'SYZYGY_CORE_VERSION'],
+      description: 'CoreError: what Core throws, with a code and a severity.',
+      covers: ['CoreError'],
       actions: [
         {
           label: 'Resolve a missing key',
@@ -115,12 +140,11 @@ export function createCoreEntries(): ShowcaseEntry[] {
               disposed.publish('x', 1);
             }),
         },
-        { label: 'Show version', run: () => `Core ${SYZYGY_CORE_VERSION}` },
       ],
     },
     {
       title: 'Configuration',
-      description: 'Typed values that can differ by environment.',
+      description: 'ConfigRegistry: typed values that can differ by SyzygyEnvironment.',
       covers: ['ConfigRegistry', 'ConfigKey', 'SyzygyEnvironment'],
       actions: [
         {
@@ -138,7 +162,7 @@ export function createCoreEntries(): ShowcaseEntry[] {
     },
     {
       title: 'Dependency injection',
-      description: 'Singleton, scoped and transient lifetimes, with cycle detection.',
+      description: 'Container: singleton, scoped and transient lifetimes, with cycle detection.',
       covers: ['Container', 'Lifetime'],
       actions: [
         {
@@ -167,7 +191,7 @@ export function createCoreEntries(): ShowcaseEntry[] {
     },
     {
       title: 'Event bus',
-      description: 'Typed publish and subscribe, delivered asynchronously.',
+      description: 'EventBus: publish and subscribe over a typed EventChannel.',
       covers: [
         'EventBus',
         'createEventChannel',
@@ -180,10 +204,11 @@ export function createCoreEntries(): ShowcaseEntry[] {
           label: 'Publish ping',
           run: () =>
             new Promise<string>((resolve) => {
-              const token = bus.subscribe(ping, (n) => {
+              const handler: EventHandler<number> = (n) => {
                 token.cancel();
                 resolve(`Received ping ${n}`);
-              });
+              };
+              const token = bus.subscribe(ping, handler);
               bus.publish(ping, ++pings);
             }),
         },
@@ -191,7 +216,7 @@ export function createCoreEntries(): ShowcaseEntry[] {
     },
     {
       title: 'Feature flags',
-      description: 'Typed flags with a local override.',
+      description: 'FeatureFlagProvider: a typed FeatureFlag with a local override.',
       covers: ['FeatureFlag', 'FeatureFlagProvider', 'InMemoryFeatureFlagProvider'],
       actions: [
         {
@@ -200,14 +225,15 @@ export function createCoreEntries(): ShowcaseEntry[] {
             overridden = !overridden;
             if (overridden) flags.setOverride(newHome, true);
             else flags.clearOverride(newHome);
-            return `new_home: ${flags.value(newHome)} · override: ${overridden}`;
+            return `new_home: ${readFlag(flags)} · override: ${overridden}`;
           },
         },
       ],
     },
     {
       title: 'Lifecycle',
-      description: 'Foreground and background tracking, driven here by a fake AppState.',
+      description:
+        'AppLifecycleTracker: foreground and background, driven here by a fake AppState.',
       covers: ['AppLifecycleTracker', 'AppLifecycleState', 'AppLifecycleObserver', 'RNAppState'],
       actions: [
         {
@@ -222,7 +248,7 @@ export function createCoreEntries(): ShowcaseEntry[] {
     },
     {
       title: 'Logging',
-      description: 'Levels, destinations and timestamps from a clock you can swap.',
+      description: 'Logger: levels, a LogDestination, and timestamps from a clock you can swap.',
       covers: ['Logger', 'LogDestination', 'LogLevel', 'ConsoleLogDestination'],
       actions: [
         {
@@ -257,7 +283,7 @@ export function createCoreEntries(): ShowcaseEntry[] {
     },
     {
       title: 'Navigation and deep links',
-      description: 'A guarded route stack and a deep link parser.',
+      description: 'Router: a Route stack with a RouteGuard, and a DeepLinkParser.',
       covers: ['Router', 'Route', 'RouteGuard', 'DeepLinkParser', 'DeepLinkParserOptions'],
       actions: [
         { label: 'Open profile', run: () => go('/profile') },
@@ -280,7 +306,7 @@ export function createCoreEntries(): ShowcaseEntry[] {
     },
     {
       title: 'Scheduling',
-      description: 'Delay, debounce and throttle.',
+      description: 'DefaultScheduler, Debouncer and Throttler: delay, debounce and throttle.',
       covers: [
         'DefaultScheduler',
         'SchedulerProtocol',
@@ -292,10 +318,10 @@ export function createCoreEntries(): ShowcaseEntry[] {
         {
           label: 'Schedule and cancel',
           run: async () => {
-            const scheduler = new DefaultScheduler(new SystemTimeProvider());
+            const scheduler: SchedulerProtocol = new DefaultScheduler(new SystemTimeProvider());
             let ran = 0;
             scheduler.schedule(20, () => ran++);
-            const task = scheduler.schedule(20, () => ran++);
+            const task: CancellableTask = scheduler.schedule(20, () => ran++);
             task.cancel();
             await wait(60);
             return `ran ${ran} of 2 · second cancelled: ${task.isCancelled}`;
@@ -324,16 +350,17 @@ export function createCoreEntries(): ShowcaseEntry[] {
     },
     {
       title: 'State',
-      description: 'A reducer store with selector subscriptions.',
+      description: 'StateStore: a StateReducer with StateSelector subscriptions.',
       covers: ['StateStore', 'StateReducer', 'StateSelector', 'StateListener', 'Unsubscribe'],
       actions: [
         {
           label: 'Add one',
           run: () => {
             let parity = 'unchanged';
-            const stop = store
-              .select((count) => count % 2 === 0)
-              .subscribe((even) => (parity = even ? 'now even' : 'now odd'));
+            const listener: StateListener<boolean> = (even) => {
+              parity = even ? 'now even' : 'now odd';
+            };
+            const stop: Unsubscribe = store.select(isEven).subscribe(listener);
             store.dispatch(1);
             stop();
             return `count: ${store.state} · ${parity}`;
@@ -343,7 +370,7 @@ export function createCoreEntries(): ShowcaseEntry[] {
     },
     {
       title: 'Validation',
-      description: 'Built-in rules, run one at a time or all together.',
+      description: 'ValidationPipeline: built-in rules, stopping at the first or run all together.',
       covers: [
         'ValidationPipeline',
         'ValidationMode',
@@ -376,6 +403,12 @@ export function createCoreEntries(): ShowcaseEntry[] {
           },
         },
       ],
+    },
+    {
+      title: 'Version',
+      description: 'SYZYGY_CORE_VERSION: the version of the library in this app.',
+      covers: ['SYZYGY_CORE_VERSION'],
+      actions: [{ label: 'Show version', run: () => `Core ${SYZYGY_CORE_VERSION}` }],
     },
   ];
 }

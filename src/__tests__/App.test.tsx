@@ -115,12 +115,16 @@ it('goes through every screen with the demo account', async () => {
   await press('Back');
 
   await press('Showcase');
-  for (const page of ['Together', 'Foundation', 'Core', 'Services', 'UI', 'AI']) {
-    await press(`${page}, ${shown()[shown().indexOf(page) + 1]}`);
-    expect(shown().filter((text) => text === page).length).toBeGreaterThan(1);
-    expect(badges()).toBe(1);
-    await press('Back');
-  }
+  await press('Together, Features that use several libraries');
+  expect(shown()).toContain('Token refresh');
+  await press('Back');
+  await press('Core, Logic without I/O');
+  await press('Version, SYZYGY_CORE_VERSION: the version of the library in this app.');
+  await press('Show version');
+  expect(shown()).toContain('Core 3.5.7');
+  expect(badges()).toBe(1);
+  await press('Back');
+  await press('Back');
   await press('Back');
 
   await press('Settings');

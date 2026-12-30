@@ -6,21 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [3.5.7] - 2026-12-30
 
-### Changed (breaking)
-- The app is built on the Syzygy Base 3.5.7 skeleton and needs the Syzygy libraries at 3.5.7; the pins stay at 3.5.0 until 3.5.7 is published
-- Demo mode replaces the debug-only demo login: it is on by default in debug and release builds, answers every request inside the app and can be turned off in Settings
-- The old Features screen is now "Together" in the Showcase, and each library's page is there too
+Requires the Syzygy 3.5.7 libraries; the pins stay at 3.5.0 until 3.5.7 is published. The app now starts from the Base 3.5.7 skeleton.
 
 ### Added
-- Activity: a paged list with pull to refresh
-- Home greets the user by name, from `GET /me`
-- Assistant: a chat with a streamed reply, stop, retry and a tool that changes the theme
+- Demo mode, on by default in debug and release builds: a backend inside the app, a badge on every screen, and a switch in Settings
+- Home greets the user from `GET /me`; Activity lists `GET /items` page by page
+- Assistant: a chat with a streamed reply, stop, retry, and a tool that changes the theme
 - AI Settings: Demo, OpenAI-style, Claude or Custom, with the key in the Keychain or Keystore
-- Appearance in Settings: System, Light or Dark, kept across restarts
+- Appearance (System, Light, Dark), kept across restarts
+- Showcase: every public feature of the five libraries, with a gallery of every UI component
+- `showcase-coverage.json`: the files shared with Base, and the public names that are not shown, with reasons
+- Tests that open every showcase entry and use its first control
 - Dependency: `@react-native-async-storage/async-storage` 3.2.1, for settings that are not secret; it needs the `AsyncStorage_kspVersion` line in `android/gradle.properties`
 
 ### Changed
+- **Breaking:** the Features screen is now Showcase > Together
+- **Breaking:** the demo account works in release builds too, and only while Demo mode is on
+- Signing out clears the user, the activity list and the chat
+- The Theme card changes its own preview panel; the look of the app is set in Settings
+- Android release builds allow plain `http` to the device itself, for the showcase pictures and a local AI service, and to nothing else
 - Android builds use NDK 28.2.13676358
+
+### Removed
+- **Breaking:** `demoTransport`, `resolveServer`, and the `serverConfig` and `featureDemos` dependency keys
 
 ## [3.5.0] - 2026-12-26
 

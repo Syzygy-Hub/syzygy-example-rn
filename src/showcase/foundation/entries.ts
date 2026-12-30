@@ -2,7 +2,6 @@
  * One entry per public Foundation feature. `covers` names the exports an entry
  * shows. Anything that would need a server or hardware uses a fake.
  */
-import type React from 'react';
 import {
   areLoadStatesEqual,
   analyticsEventsEqual,
@@ -44,12 +43,38 @@ import {
   WebSocketError,
 } from 'syzygy-foundation-rn';
 import type {
+  AnalyticsEvent,
+  AnalyticsProperties,
+  AnalyticsProvider,
+  AnalyticsValue,
+  AuthProvider,
+  AuthStateListener,
+  AuthToken,
+  ConnectivityProvider,
+  ConnectivityState,
+  ConnectivityStateListener,
   LogEntry,
+  LoggerProtocol,
+  MessageHandler,
+  NetworkClientProtocol,
+  NetworkRequest,
+  NetworkResponse,
   Page,
+  PaginationRequest,
+  StateChangeHandler,
+  StorageCodec,
+  StorageKey,
+  StorageProvider,
+  SyzygyBuildInfo,
   SyzygyConfiguration,
   SyzygyDateStyle,
+  SyzygyError,
+  SyzygyFoundationErrorKind,
+  TimeProvider,
   ValidationRule,
+  WebSocketConnectionState,
   WebSocketMessage,
+  WebSocketProvider,
 } from 'syzygy-foundation-rn';
 import {
   FixedTimeProvider,
@@ -62,28 +87,20 @@ import {
   MockWebSocketProvider,
   SpyAnalyticsProvider,
 } from 'syzygy-foundation-rn/testing';
+import type { FixtureProvider } from 'syzygy-foundation-rn/testing';
+
+import type { ShowcaseEntry } from '../ShowcaseEntry';
 
 import { showcaseDateFormatting } from './showcaseDateFormatting';
 
-export interface ShowcaseAction {
-  readonly label: string;
-  readonly run: () => string | Promise<string>;
-}
-
-export interface ShowcaseEntry {
-  readonly title: string;
-  readonly description: string;
-  readonly covers: readonly string[];
-  readonly actions: readonly ShowcaseAction[];
-  /** Live components, shown above the switch and the buttons. */
-  readonly render?: () => React.ReactNode;
-  /** A switch, off at first. */
-  readonly toggle?: { readonly label: string; readonly onChange: (on: boolean) => void };
-  /** Shows a changing value while the card is on screen; returns how to stop. */
-  readonly watch?: (show: (text: string) => void) => () => void;
-}
-
 const STYLES: SyzygyDateStyle[] = ['short', 'medium', 'time', 'relative'];
+const ERROR_KINDS: SyzygyFoundationErrorKind[] = ['network', 'cancelled'];
+
+function tellTime(clock: TimeProvider): string {
+  const start = createSyzygyTimestamp(0);
+  const hours = Math.floor(clock.since(start).seconds / 3600);
+  return `${clock.now().toDate().toISOString()} · ${hours} h since 1970`;
+}
 
 /** A fresh set of entries with their own state. */
 export function createFoundationEntries(): ShowcaseEntry[] {
@@ -105,18 +122,18 @@ export function createFoundationEntries(): ShowcaseEntry[] {
   const nextPage = (): number => (list.value?.pageNumber ?? 0) + 1;
 
   // Fakes
-  const storage = new MockStorageProvider();
-  const counterKey = createStorageKey<number>('showcase.counter', 0);
+  const storage: StorageProvider = new MockStorageProvider();
+  const counterKey: StorageKey<number> = createStorageKey<number>('showcase.counter', 0);
   const socket = new MockWebSocketProvider();
   const connectivity = new MockConnectivityProvider();
-  const auth = new MockAuthProvider();
+  const auth: AuthProvider = new MockAuthProvider();
   const logger = new MockLogger();
   const analytics = new SpyAnalyticsProvider();
 
   return [
     {
-      title: 'LoadState',
-      description: 'Screen state that keeps the last value during a refresh or failure.',
+      title: 'Load state',
+      description: 'LoadState: screen state that keeps the last value during a refresh or failure.',
       covers: ['LoadState', 'areLoadStatesEqual'],
       actions: [
         {
@@ -157,18 +174,41 @@ export function createFoundationEntries(): ShowcaseEntry[] {
       ],
     },
     {
-      title: 'appendPage',
-      description: 'Joins the next page onto the list and ignores repeated page numbers.',
-      covers: ['appendPage', 'createPage'],
+      title: 'Paging',
+      description:
+        'appendPage joins the next Page onto the list; a PaginationRequest asks for one.',
+      covers: [
+        'appendPage',
+        'createPage',
+        'Page',
+        'PaginationRequest',
+        'createPaginationRequest',
+        'pagesEqual',
+      ],
       actions: [
         { label: 'Load next page', run: () => addPage(nextPage()) },
         { label: 'Repeat last page', run: () => addPage(Math.max(1, nextPage() - 1)) },
         { label: 'Reload page 1', run: () => addPage(1) },
+        {
+          label: 'Describe page 2',
+          run: () => {
+            const request: PaginationRequest = createPaginationRequest({
+              pageNumber: 2,
+              pageSize: 10,
+            });
+            const page = createPage({ items: ['a'], totalCount: 25, ...request });
+            return (
+              `page ${page.pageNumber} of ${page.totalPages} · next: ${page.hasNextPage}` +
+              ` · previous: ${page.hasPreviousPage} · empty: ${page.isEmpty}` +
+              ` · equals itself: ${pagesEqual(page, page)}`
+            );
+          },
+        },
       ],
     },
     {
-      title: 'isRetryable',
-      description: 'Says whether an error code is worth trying again.',
+      title: 'Retryable errors',
+      description: 'isRetryable says whether an error code is worth trying again.',
       covers: ['isRetryable'],
       actions: [
         {
@@ -191,8 +231,8 @@ export function createFoundationEntries(): ShowcaseEntry[] {
       ],
     },
     {
-      title: 'DateFormatting',
-      description: 'A date formatting contract; this one is written in the showcase.',
+      title: 'Date formatting',
+      description: 'The DateFormatting contract; this formatter is written in the showcase.',
       covers: ['DateFormatting', 'SyzygyDateStyle', 'createSyzygyTimestamp', 'SyzygyTimestamp'],
       actions: [
         {
@@ -208,8 +248,8 @@ export function createFoundationEntries(): ShowcaseEntry[] {
       ],
     },
     {
-      title: 'SyzygyID',
-      description: 'Typed identifiers, with a generator you can replace.',
+      title: 'IDs',
+      description: 'SyzygyID: typed identifiers, with a generator you can replace.',
       covers: ['SyzygyID'],
       actions: [
         { label: 'Generate', run: () => SyzygyID.generate<'User'>().rawValue },
@@ -225,46 +265,34 @@ export function createFoundationEntries(): ShowcaseEntry[] {
       ],
     },
     {
-      title: 'Pagination',
-      description: 'A page of results and the request for one.',
-      covers: ['Page', 'PaginationRequest', 'createPaginationRequest', 'pagesEqual'],
-      actions: [
-        {
-          label: 'Describe page 2',
-          run: () => {
-            const request = createPaginationRequest({ pageNumber: 2, pageSize: 10 });
-            const page = createPage({ items: ['a'], totalCount: 25, ...request });
-            return (
-              `page ${page.pageNumber} of ${page.totalPages} · next: ${page.hasNextPage}` +
-              ` · previous: ${page.hasPreviousPage} · empty: ${page.isEmpty}` +
-              ` · equals itself: ${pagesEqual(page, page)}`
-            );
-          },
-        },
-      ],
-    },
-    {
       title: 'Time',
-      description: 'Timestamps, durations and a clock you can swap.',
-      covers: ['TimeProvider', 'SystemTimeProvider', 'SyzygyDuration', 'FixedTimeProvider'],
+      description: 'SyzygyTimestamp, and a TimeProvider you can swap for a fixed one.',
+      covers: ['TimeProvider', 'SystemTimeProvider', 'FixedTimeProvider'],
       actions: [
-        {
-          label: 'System clock',
-          run: () => new SystemTimeProvider().now().toDate().toISOString(),
-        },
+        { label: 'System clock', run: () => tellTime(new SystemTimeProvider()) },
         {
           label: 'Fixed clock',
+          run: () => tellTime(new FixedTimeProvider(createSyzygyTimestamp(90_000))),
+        },
+      ],
+    },
+    {
+      title: 'Duration',
+      description: 'SyzygyDuration: a length of time, read in any unit.',
+      covers: ['SyzygyDuration'],
+      actions: [
+        {
+          label: 'Convert 90 seconds',
           run: () => {
-            const clock = new FixedTimeProvider(createSyzygyTimestamp(90_000));
-            const since = clock.since(createSyzygyTimestamp(0));
-            return `${since.seconds} s = ${SyzygyDuration.seconds(since.seconds).minutes} min`;
+            const length = SyzygyDuration.seconds(90);
+            return `${length.seconds} s = ${length.minutes} min = ${length.milliseconds} ms`;
           },
         },
       ],
     },
     {
-      title: 'Validation',
-      description: 'A rule interface and its valid or invalid result.',
+      title: 'Validation contract',
+      description: 'A ValidationRule and its valid or invalid ValidationResult.',
       covers: ['ValidationRule', 'ValidationResult'],
       actions: ['ada@example.com', 'ada'].map((value) => ({
         label: `Check "${value}"`,
@@ -281,10 +309,13 @@ export function createFoundationEntries(): ShowcaseEntry[] {
       })),
     },
     {
-      title: 'Networking',
-      description: 'Request, response and client contract, answered by a fake server.',
+      title: 'Network contract',
+      description:
+        'NetworkClientProtocol with its NetworkRequest and NetworkResponse, answered by a fake.',
       covers: [
         'NetworkClientProtocol',
+        'NetworkRequest',
+        'NetworkResponse',
         'NetworkMethod',
         'createNetworkRequest',
         'createNetworkResponse',
@@ -295,31 +326,33 @@ export function createFoundationEntries(): ShowcaseEntry[] {
       actions: [200, 503].map((statusCode) => ({
         label: `Get a ${statusCode}`,
         run: async () => {
-          const client = new MockNetworkClient();
-          const request = createNetworkRequest({
+          const fake = new MockNetworkClient();
+          const client: NetworkClientProtocol = fake;
+          const request: NetworkRequest = createNetworkRequest({
             url: 'https://fake.invalid/items',
             method: NetworkMethod.GET,
             headers: {},
           });
-          const queued = createNetworkResponse({
+          const queued: NetworkResponse = createNetworkResponse({
             statusCode,
             data: new Uint8Array(),
             headers: {},
           });
-          client.responses.push(queued);
+          fake.responses.push(queued);
           const response = await client.execute(request);
           return (
             `${request.method} ${response.statusCode} · success: ${response.isSuccess}` +
             ` · server error: ${response.isServerError}` +
-            ` · same request: ${networkRequestsEqual(request, client.requests[0])}` +
+            ` · same request: ${networkRequestsEqual(request, fake.requests[0])}` +
             ` · same response: ${networkResponsesEqual(queued, response)}`
           );
         },
       })),
     },
     {
-      title: 'Storage',
-      description: 'Typed keys and codecs over fake in-memory storage.',
+      title: 'Storage contract',
+      description:
+        'StorageProvider with a typed StorageKey and its StorageCodec, over a fake in memory.',
       covers: [
         'StorageProvider',
         'StorageKey',
@@ -344,7 +377,8 @@ export function createFoundationEntries(): ShowcaseEntry[] {
         {
           label: 'Decode both codecs',
           run: () => {
-            const json = createStorageKey('j', 0, jsonStorageCodec<number>());
+            const codec: StorageCodec<number> = jsonStorageCodec();
+            const json = createStorageKey('j', 0, codec);
             const text = createStorageKey('s', '', stringStorageCodec);
             return `json: ${decodeStorageValue(json, '7')} · string: ${decodeStorageValue(
               text,
@@ -366,16 +400,28 @@ export function createFoundationEntries(): ShowcaseEntry[] {
       ],
     },
     {
-      title: 'Authentication',
-      description: 'Tokens, auth state and a fake provider.',
-      covers: ['AuthProvider', 'AuthState', 'AuthToken', 'isExpired', 'MockAuthProvider'],
+      title: 'Auth contract',
+      description: 'AuthProvider with its AuthState and AuthToken, on a fake.',
+      covers: [
+        'AuthProvider',
+        'AuthState',
+        'AuthStateListener',
+        'AuthToken',
+        'isExpired',
+        'MockAuthProvider',
+      ],
       actions: [
         {
           label: 'Sign in',
           run: () => {
-            auth.authenticate(Fixtures.authToken());
-            const token = AuthState.token(auth.state);
-            return `${auth.state.kind} · expired: ${token ? isExpired(token) : 'no token'}`;
+            const token: AuthToken = Fixtures.authToken();
+            const heard: string[] = [];
+            const listener: AuthStateListener = (state) => heard.push(state.kind);
+            const stop = auth.subscribe(listener);
+            auth.authenticate(token);
+            stop();
+            const current = AuthState.token(auth.state);
+            return `heard: ${heard.join(', ')} · expired: ${current ? isExpired(current) : '-'}`;
           },
         },
         {
@@ -388,11 +434,12 @@ export function createFoundationEntries(): ShowcaseEntry[] {
       ],
     },
     {
-      title: 'Analytics',
-      description: 'Typed events, recorded by a spy instead of being sent.',
+      title: 'Analytics contract',
+      description: 'AnalyticsProvider and a typed AnalyticsEvent, recorded by a spy, not sent.',
       covers: [
         'AnalyticsProvider',
         'AnalyticsEvent',
+        'AnalyticsProperties',
         'AnalyticsValue',
         'createAnalyticsEvent',
         'analyticsValuesEqual',
@@ -403,20 +450,23 @@ export function createFoundationEntries(): ShowcaseEntry[] {
         {
           label: 'Track an event',
           run: () => {
-            const event = createAnalyticsEvent('showcase_tap', { tags: ['a'] });
-            analytics.track(event);
+            const tags: AnalyticsValue = ['a'];
+            const properties: AnalyticsProperties = { tags };
+            const event: AnalyticsEvent = createAnalyticsEvent('showcase_tap', properties);
+            const provider: AnalyticsProvider = analytics;
+            provider.track(event);
             return (
               `Recorded: ${analytics.eventsNamed('showcase_tap').length}` +
               ` · equals itself: ${analyticsEventsEqual(event, event)}` +
-              ` · values equal: ${analyticsValuesEqual(['a'], event.properties.tags)}`
+              ` · values equal: ${analyticsValuesEqual(tags, event.properties.tags)}`
             );
           },
         },
       ],
     },
     {
-      title: 'Logging',
-      description: 'A logger contract with levels, kept in memory here.',
+      title: 'Logging contract',
+      description: 'LoggerProtocol with a LogLevel for each LogEntry, kept in memory here.',
       covers: ['LoggerProtocol', 'BaseLogger', 'LogLevel', 'LogEntry', 'MockLogger'],
       actions: [
         {
@@ -436,18 +486,20 @@ export function createFoundationEntries(): ShowcaseEntry[] {
                 lines.push(`[${LogLevel[entry.level]}] ${entry.message}`);
               }
             }
-            new LineLogger().info('Hello');
+            const own: LoggerProtocol = new LineLogger();
+            own.info('Hello');
             return lines.join('\n');
           },
         },
       ],
     },
     {
-      title: 'Connectivity',
-      description: 'Online or offline state, switched by hand on a fake.',
+      title: 'Connectivity contract',
+      description: 'ConnectivityProvider and its ConnectivityState, switched by hand on a fake.',
       covers: [
         'ConnectivityProvider',
         'ConnectivityState',
+        'ConnectivityStateListener',
         'isConnected',
         'MockConnectivityProvider',
       ],
@@ -455,19 +507,26 @@ export function createFoundationEntries(): ShowcaseEntry[] {
         {
           label: 'Toggle connection',
           run: () => {
-            connectivity.setState(connectivity.isConnected ? 'disconnected' : 'connected');
-            return `${connectivity.state} · connected: ${isConnected(connectivity.state)}`;
+            const provider: ConnectivityProvider = connectivity;
+            const heard: ConnectivityState[] = [];
+            const listener: ConnectivityStateListener = (state) => heard.push(state);
+            const stop = provider.subscribe(listener);
+            connectivity.setState(provider.isConnected ? 'disconnected' : 'connected');
+            stop();
+            return `heard: ${heard.join(', ')} · connected: ${isConnected(provider.state)}`;
           },
         },
       ],
     },
     {
-      title: 'WebSocket',
-      description: 'A socket contract with a fake server that echoes.',
+      title: 'WebSocket contract',
+      description: 'WebSocketProvider and its WebSocketMessage, with a fake server that answers.',
       covers: [
         'WebSocketProvider',
         'WebSocketMessage',
         'WebSocketConnectionState',
+        'MessageHandler',
+        'StateChangeHandler',
         'WebSocketError',
         'MockWebSocketProvider',
       ],
@@ -475,13 +534,19 @@ export function createFoundationEntries(): ShowcaseEntry[] {
         {
           label: 'Connect and echo',
           run: async () => {
-            let received: WebSocketMessage = '';
-            await socket.connect('wss://fake.invalid');
-            const stop = socket.onMessage((message) => (received = message));
-            await socket.sendText('ping');
+            const provider: WebSocketProvider = socket;
+            const states: WebSocketConnectionState[] = [];
+            const messages: WebSocketMessage[] = [];
+            const onState: StateChangeHandler = (state) => states.push(state);
+            const onMessage: MessageHandler = (message) => messages.push(message);
+            const stops = [provider.onStateChange(onState), provider.onMessage(onMessage)];
+            await provider.connect('wss://fake.invalid');
+            await provider.sendText('ping');
             socket.simulateMessage('pong');
-            stop();
-            return `${socket.connectionState} · received: ${received}`;
+            stops.forEach((stop) => stop());
+            return `${
+              states.join(', ') || provider.connectionState
+            } · received: ${messages.join()}`;
           },
         },
         {
@@ -500,44 +565,71 @@ export function createFoundationEntries(): ShowcaseEntry[] {
     },
     {
       title: 'Configuration',
-      description: 'Environment, build info and version values an app passes around.',
-      covers: ['SyzygyConfiguration', 'SyzygyBuildInfo', 'SyzygyEnvironment', 'SyzygyVersion'],
+      description:
+        'SyzygyConfiguration: the SyzygyEnvironment and SyzygyBuildInfo an app passes around.',
+      covers: ['SyzygyConfiguration', 'SyzygyBuildInfo', 'SyzygyEnvironment'],
       actions: [
         {
           label: 'Show configuration',
           run: () => {
+            const buildInfo: SyzygyBuildInfo = {
+              appName: 'Example',
+              bundleId: 'demo',
+              buildNumber: '1',
+              version: '1.0',
+            };
             const config: SyzygyConfiguration = {
               environment: SyzygyEnvironment.debug,
               baseURL: 'https://fake.invalid',
-              buildInfo: { appName: 'Example', bundleId: 'demo', buildNumber: '1', version: '1.0' },
+              buildInfo,
               version: SyzygyVersion.current,
             };
-            const older = SyzygyVersion.create(3, 5, 0);
             return (
               `${config.environment} · debug: ${SyzygyEnvironment.isDebug(config.environment)}` +
-              `\n${config.buildInfo.appName} ${config.buildInfo.version}` +
-              `\nFoundation ${SyzygyVersion.toString(config.version)}` +
-              ` · newer than 3.5.0: ${SyzygyVersion.compare(config.version, older) > 0}`
+              `\n${config.buildInfo.appName} ${config.buildInfo.version}`
             );
           },
         },
       ],
     },
     {
+      title: 'Version',
+      description: 'SyzygyVersion: version numbers that compare in the right order.',
+      covers: ['SyzygyVersion'],
+      actions: [
+        {
+          label: 'Compare with 3.5.0',
+          run: () => {
+            const older = SyzygyVersion.create(3, 5, 0);
+            const isNewer = SyzygyVersion.compare(SyzygyVersion.current, older) > 0;
+            return `Foundation ${SyzygyVersion.toString(
+              SyzygyVersion.current,
+            )} · newer: ${isNewer}`;
+          },
+        },
+      ],
+    },
+    {
       title: 'Errors',
-      description: 'One error shape with a code and a severity.',
-      covers: ['SyzygyError', 'SyzygyErrorCode', 'SyzygyErrorSeverity', 'SyzygyFoundationError'],
-      actions: (['network', 'cancelled'] as const).map((kind) => ({
+      description: 'SyzygyError: one error shape with a SyzygyErrorCode and a severity.',
+      covers: [
+        'SyzygyError',
+        'SyzygyErrorCode',
+        'SyzygyErrorSeverity',
+        'SyzygyFoundationError',
+        'SyzygyFoundationErrorKind',
+      ],
+      actions: ERROR_KINDS.map((kind) => ({
         label: `Make a ${kind} error`,
         run: () => {
-          const error = new SyzygyFoundationError(kind);
+          const error: SyzygyError = new SyzygyFoundationError(kind);
           return `${error.code} · severity: ${SyzygyErrorSeverity[error.severity]}`;
         },
       })),
     },
     {
       title: 'Test fixtures',
-      description: 'Ready-made values for tests, from the testing module.',
+      description: 'Fixtures and your own FixtureProvider: ready-made values for tests.',
       covers: ['Fixtures', 'FixtureProvider'],
       actions: [
         {
@@ -545,6 +637,13 @@ export function createFoundationEntries(): ShowcaseEntry[] {
           run: () =>
             `${Fixtures.syzygyId()}\n${Fixtures.networkRequest().url}` +
             `\n${Fixtures.logEntry().message}`,
+        },
+        {
+          label: 'Use an own fixture',
+          run: () => {
+            const user: FixtureProvider<{ name: string }> = { fixture: () => ({ name: 'Ada' }) };
+            return user.fixture().name;
+          },
         },
       ],
     },

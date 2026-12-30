@@ -10,7 +10,7 @@ import {
   stringStorageCodec,
   SyzygyDuration,
 } from 'syzygy-foundation-rn';
-import type { TimeProvider } from 'syzygy-foundation-rn';
+import type { ConnectivityState, TimeProvider } from 'syzygy-foundation-rn';
 import {
   AuthenticatedNetworkClient,
   AuthError,
@@ -50,11 +50,36 @@ import {
   WebSocketError,
 } from 'syzygy-services-rn';
 import type {
+  BackoffClock,
   BiometricAuthenticator,
-  FetchFunction,
+  Breadcrumb,
+  ConnectivityCheck,
+  CrashReporter,
+  CrashUserContext,
+  DefaultDeviceProviderOptions,
+  DeviceProvider,
+  ExtendedAnalyticsProvider,
+  FetchNetworkClientOptions,
+  FetchResponseLike,
   FileProvider,
+  JWTAuthProviderOptions,
+  MessageHandler,
+  NativeWebSocketProviderOptions,
+  NetworkRemoteConfigProviderOptions,
+  NotificationHandler,
+  NotificationPayload,
+  PushAdapter,
+  PushProvider,
+  RemoteConfigProvider,
+  RequestInterceptor,
   SecureStoreAdapter,
+  StateChangeHandler,
+  TokenListener,
+  TokenRefreshConfig,
+  WebSocketConnectionState,
+  WebSocketFactory,
   WebSocketLike,
+  WebSocketProvider,
 } from 'syzygy-services-rn';
 import {
   ConsoleAnalyticsProvider,
@@ -66,20 +91,20 @@ import {
   InMemoryStorageProvider,
   InMemoryWebSocketProvider,
 } from 'syzygy-services-rn/testing';
+import type { CrashRecord, ErrorRecord } from 'syzygy-services-rn/testing';
 
-import type { ShowcaseEntry } from '../foundation/entries';
+import type { ShowcaseEntry } from '../ShowcaseEntry';
 import { createFakeBackend, FAKE_BASE_URL, FAKE_HOST } from '../together/fakeBackend';
 
 const get = (url: string): ReturnType<typeof createNetworkRequest> =>
   createNetworkRequest({ url, method: 'GET', headers: {} });
 
 /** A fake HTTP response. */
-const reply = (status: number, body = ''): ReturnType<FetchFunction> =>
-  Promise.resolve({
-    status,
-    headers: { forEach: () => undefined },
-    arrayBuffer: async () => new Uint8Array(utf8Encode(body)).buffer,
-  });
+const reply = async (status: number, body = ''): Promise<FetchResponseLike> => ({
+  status,
+  headers: { forEach: () => undefined },
+  arrayBuffer: async () => new Uint8Array(utf8Encode(body)).buffer,
+});
 
 /** A clock that always shows 2030-01-01. */
 const fixedClock: TimeProvider = {
@@ -133,7 +158,7 @@ function fakeFiles(): FileProvider {
 }
 
 /** A socket that opens at once and echoes what is sent. */
-function echoSocket(): WebSocketLike {
+const echoSocket: WebSocketFactory = () => {
   const socket: WebSocketLike = {
     binaryType: 'arraybuffer',
     onopen: null,
@@ -145,6 +170,23 @@ function echoSocket(): WebSocketLike {
   };
   setTimeout(() => socket.onopen?.({}), 0);
   return socket;
+};
+
+const CONNECTIVITY_STATES: ConnectivityState[] = ['disconnected', 'connected', 'unknown'];
+
+function leaveTrail(reporter: CrashReporter, user: CrashUserContext): void {
+  reporter.setUserContext(user);
+  reporter.leaveBreadcrumb('Opened showcase');
+}
+
+async function register(provider: PushProvider): Promise<string> {
+  let heard: string | null = null;
+  const listener: TokenListener = (token) => (heard = token);
+  const stop = provider.onTokenChange(listener);
+  const granted = await provider.requestPermission();
+  provider.registerToken('fake-device-token');
+  stop();
+  return `permission: ${granted} · token: ${heard}`;
 }
 
 /** A fresh set of entries with their own state. */
@@ -156,12 +198,14 @@ export function createServicesEntries(): ShowcaseEntry[] {
     isAvailable: () => true,
     authenticate: async () => true,
   };
-  const auth = new JWTAuthProvider({
+  const refresh: TokenRefreshConfig = { endpoint: `${FAKE_BASE_URL}/auth/refresh` };
+  const authOptions: JWTAuthProviderOptions = {
     storage: new InMemoryStorageProvider(),
     network,
-    refresh: { endpoint: `${FAKE_BASE_URL}/auth/refresh` },
+    refresh,
     biometric,
-  });
+  };
+  const auth = new JWTAuthProvider(authOptions);
   const api = new AuthenticatedNetworkClient(network, auth, [FAKE_HOST]);
   const signIn = async (): Promise<void> => {
     await auth.restore();
@@ -174,18 +218,20 @@ export function createServicesEntries(): ShowcaseEntry[] {
   const files = fakeFiles();
 
   const push = new InMemoryPushProvider();
-  const device = new DefaultDeviceProvider({
+  const deviceOptions: DefaultDeviceProviderOptions = {
     storage: new InMemoryStorageProvider(),
     appVersion: '3.5.7',
     osVersion: 'fake',
     isSimulator: true,
-  });
+  };
+  const device: DeviceProvider = new DefaultDeviceProvider(deviceOptions);
 
-  const remote = new NetworkRemoteConfigProvider({
+  const remoteOptions: NetworkRemoteConfigProviderOptions = {
     configUrl: `${FAKE_BASE_URL}/config`,
     network: new FetchNetworkClient({ fetch: () => reply(200, '{"banner":"Hello","limit":5}') }),
     timeProvider: fixedClock,
-  });
+  };
+  const remote: RemoteConfigProvider = new NetworkRemoteConfigProvider(remoteOptions);
 
   const analytics = new InMemoryAnalyticsProvider(fixedClock);
   const crashes = new InMemoryCrashReporter(fixedClock);
@@ -196,9 +242,13 @@ export function createServicesEntries(): ShowcaseEntry[] {
   return [
     {
       title: 'Networking',
-      description: 'A fetch client with typed errors and retries, answered by a fake server.',
+      description:
+        'FetchNetworkClient: typed NetworkErrors, retries and interceptors, with a fake server.',
       covers: [
         'FetchNetworkClient',
+        'FetchNetworkClientOptions',
+        'RequestInterceptor',
+        'BackoffClock',
         'NetworkError',
         'retryDelayMs',
         'BACKOFF_BASE_MS',
@@ -229,6 +279,32 @@ export function createServicesEntries(): ShowcaseEntry[] {
           },
         },
         {
+          label: 'Retry a failing server',
+          run: async () => {
+            const waits: number[] = [];
+            const backoffClock: BackoffClock = async (ms) => void waits.push(ms);
+            const addLanguage: RequestInterceptor = {
+              intercept: (request) => ({
+                ...request,
+                headers: { ...request.headers, 'Accept-Language': 'en' },
+              }),
+            };
+            const seen: string[] = [];
+            const options: FetchNetworkClientOptions = {
+              interceptors: [addLanguage],
+              backoffClock,
+              fetch: async (_url, { headers }) => {
+                seen.push(headers['Accept-Language']);
+                return reply(seen.length < 3 ? 503 : 200);
+              },
+            };
+            const { statusCode } = await new FetchNetworkClient(options).execute(
+              get(FAKE_BASE_URL),
+            );
+            return `${statusCode} after ${waits.length} retries · language sent: ${seen[0]}`;
+          },
+        },
+        {
           label: 'Show retry rules',
           run: () =>
             `up to ${MAX_RETRY_ATTEMPTS} retries · base ${BACKOFF_BASE_MS} ms · ` +
@@ -239,9 +315,13 @@ export function createServicesEntries(): ShowcaseEntry[] {
     },
     {
       title: 'Authentication',
-      description: 'Tokens, refresh and a biometric check. The server and sensor are fakes.',
+      description:
+        'JWTAuthProvider and AuthenticatedNetworkClient. The server and sensor are fakes.',
       covers: [
         'JWTAuthProvider',
+        'JWTAuthProviderOptions',
+        'TokenRefreshConfig',
+        'BiometricAuthenticator',
         'AuthenticatedNetworkClient',
         'isHostAllowed',
         'AuthError',
@@ -290,9 +370,14 @@ export function createServicesEntries(): ShowcaseEntry[] {
       ],
     },
     {
-      title: 'Secure storage',
-      description: 'Key-value storage over the app’s secure store, faked here in memory.',
-      covers: ['SecureStorageProvider', 'SECURE_STORAGE_INDEX_KEY', 'InMemoryStorageProvider'],
+      title: 'Storage',
+      description: 'SecureStorageProvider over a SecureStoreAdapter, faked here in memory.',
+      covers: [
+        'SecureStorageProvider',
+        'SecureStoreAdapter',
+        'SECURE_STORAGE_INDEX_KEY',
+        'InMemoryStorageProvider',
+      ],
       actions: [
         {
           label: 'Save and read',
@@ -312,7 +397,8 @@ export function createServicesEntries(): ShowcaseEntry[] {
     },
     {
       title: 'Files',
-      description: 'The file contract. React Native needs a file library; this one is in memory.',
+      description:
+        'FileProvider, the file contract. An app connects a file library; this one is in memory.',
       covers: ['FileProvider'],
       actions: [
         {
@@ -328,9 +414,15 @@ export function createServicesEntries(): ShowcaseEntry[] {
     },
     {
       title: 'Push notifications',
-      description: 'Permission, token and routing. No push service: notifications are made here.',
+      description:
+        'DefaultPushProvider over a PushAdapter. The adapter and the notifications are fakes.',
       covers: [
         'DefaultPushProvider',
+        'PushProvider',
+        'PushAdapter',
+        'NotificationPayload',
+        'NotificationHandler',
+        'TokenListener',
         'InMemoryPushProvider',
         'parseNotificationPayload',
         'createNotificationPayload',
@@ -344,7 +436,8 @@ export function createServicesEntries(): ShowcaseEntry[] {
           label: 'Receive a notification',
           run: () => {
             let route = 'none';
-            const stop = push.onNotification((payload) => (route = payload.route ?? 'none'));
+            const handler: NotificationHandler = (payload) => (route = payload.route ?? 'none');
+            const stop = push.onNotification(handler);
             push.simulateNotification(
               createNotificationPayload('Hi', 'There', { route: '/inbox' }),
             );
@@ -355,7 +448,7 @@ export function createServicesEntries(): ShowcaseEntry[] {
         {
           label: 'Parse an APNs payload',
           run: () => {
-            const payload = parseNotificationPayload({
+            const payload: NotificationPayload = parseNotificationPayload({
               aps: { alert: { title: 'Sale', body: 'Today' } },
               url: '/sale',
             });
@@ -374,24 +467,23 @@ export function createServicesEntries(): ShowcaseEntry[] {
               .join(', '),
         },
         {
-          label: 'Register without an adapter',
+          label: 'Register with a fake adapter',
           run: async () => {
-            const plain = new DefaultPushProvider(undefined, new InMemoryStorageProvider());
-            const granted = await plain.requestPermission();
-            plain.registerToken('fake-device-token');
-            await plain.flush();
-            return (
-              `permission: ${granted} · token: ${plain.deviceToken} · ` +
-              `stored as ${PUSH_TOKEN_STORAGE_IDENTIFIER}`
-            );
+            const adapter: PushAdapter = { requestPermission: async () => true };
+            const provider = new DefaultPushProvider(adapter, new InMemoryStorageProvider());
+            return register(provider).then(async (text) => {
+              await provider.flush();
+              return `${text} · stored as ${PUSH_TOKEN_STORAGE_IDENTIFIER}`;
+            });
           },
         },
       ],
     },
     {
       title: 'Device',
-      description: 'An installation ID and app details. The device values are fakes.',
-      covers: ['DefaultDeviceProvider'],
+      description:
+        'DeviceProvider: an installation ID and app details. The device values are fakes.',
+      covers: ['DeviceProvider', 'DefaultDeviceProvider', 'DefaultDeviceProviderOptions'],
       actions: [
         {
           label: 'Read the device',
@@ -403,8 +495,12 @@ export function createServicesEntries(): ShowcaseEntry[] {
     },
     {
       title: 'Remote config',
-      description: 'Typed values with a cache, from a fake server.',
-      covers: ['NetworkRemoteConfigProvider', 'InMemoryRemoteConfigProvider'],
+      description: 'RemoteConfigProvider: typed values with a cache, from a fake server.',
+      covers: [
+        'RemoteConfigProvider',
+        'NetworkRemoteConfigProvider',
+        'InMemoryRemoteConfigProvider',
+      ],
       actions: [
         {
           label: 'Fetch',
@@ -426,13 +522,19 @@ export function createServicesEntries(): ShowcaseEntry[] {
     },
     {
       title: 'Analytics',
-      description: 'Screen views and events, kept in memory with sensitive values redacted.',
-      covers: ['InMemoryAnalyticsProvider', 'ConsoleAnalyticsProvider'],
+      description:
+        'ExtendedAnalyticsProvider: events and screen views, in memory, with secrets hidden.',
+      covers: [
+        'ExtendedAnalyticsProvider',
+        'InMemoryAnalyticsProvider',
+        'ConsoleAnalyticsProvider',
+      ],
       actions: [
         {
           label: 'Track a screen',
           run: () => {
-            analytics.trackScreen('Showcase', { email: 'ada@example.com' });
+            const provider: ExtendedAnalyticsProvider = analytics;
+            provider.trackScreen('Showcase', { email: 'ada@example.com' });
             const event = analytics.events[analytics.events.length - 1];
             return (
               `${event.name} · email: ${String(event.properties.email)} · ` +
@@ -451,19 +553,37 @@ export function createServicesEntries(): ShowcaseEntry[] {
     },
     {
       title: 'Crash reporting',
-      description: 'Breadcrumbs and reports, kept on the device with secrets redacted.',
-      covers: ['InMemoryCrashReporter', 'ConsoleCrashReporter'],
+      description: 'CrashReporter: breadcrumbs and reports, kept in memory, with secrets hidden.',
+      covers: [
+        'CrashReporter',
+        'Breadcrumb',
+        'CrashUserContext',
+        'InMemoryCrashReporter',
+        'CrashRecord',
+        'ErrorRecord',
+        'ConsoleCrashReporter',
+      ],
       actions: [
         {
           label: 'Record an error',
           run: () => {
-            crashes.leaveBreadcrumb('Opened showcase');
+            const user: CrashUserContext = { userId: 'user-42' };
+            leaveTrail(crashes, user);
             crashes.recordError(new Error('Pretend failure'), { token: 'abc' });
-            const last = crashes.breadcrumbs[crashes.breadcrumbs.length - 1];
+            const last: ErrorRecord = crashes.errors[crashes.errors.length - 1];
+            const crumb: Breadcrumb = crashes.breadcrumbs[crashes.breadcrumbs.length - 1];
             return (
-              `token: ${crashes.errors[crashes.errors.length - 1].metadata.token} · ` +
-              `breadcrumb at ${new Date(last.timestamp).toISOString().slice(0, 10)}`
+              `token: ${last.metadata.token} · ` +
+              `breadcrumb at ${new Date(crumb.timestamp).toISOString().slice(0, 10)}`
             );
+          },
+        },
+        {
+          label: 'Report a crash',
+          run: () => {
+            crashes.reportCrash('Pretend crash at https://api.invalid/?token=abc');
+            const last: CrashRecord = crashes.crashes[crashes.crashes.length - 1];
+            return last.message;
           },
         },
         {
@@ -477,19 +597,32 @@ export function createServicesEntries(): ShowcaseEntry[] {
     },
     {
       title: 'WebSocket',
-      description: 'Connect, send and receive over a fake socket that echoes.',
-      covers: ['NativeWebSocketProvider', 'InMemoryWebSocketProvider', 'WebSocketError'],
+      description: 'NativeWebSocketProvider over a fake socket that echoes.',
+      covers: [
+        'WebSocketProvider',
+        'NativeWebSocketProvider',
+        'NativeWebSocketProviderOptions',
+        'WebSocketFactory',
+        'WebSocketLike',
+        'InMemoryWebSocketProvider',
+        'WebSocketError',
+      ],
       actions: [
         {
           label: 'Send and receive',
           run: async () => {
-            const socket = new NativeWebSocketProvider({ webSocketFactory: echoSocket });
+            const options: NativeWebSocketProviderOptions = { webSocketFactory: echoSocket };
+            const socket: WebSocketProvider = new NativeWebSocketProvider(options);
+            const states: WebSocketConnectionState[] = [];
+            const onState: StateChangeHandler = (state) => states.push(state);
             let received = '';
-            socket.onMessage((message) => (received = String(message)));
+            const onMessage: MessageHandler = (message) => (received = String(message));
+            socket.onStateChange(onState);
+            socket.onMessage(onMessage);
             await socket.connect('wss://socket.invalid');
             await socket.sendText('ping');
-            socket.dispose();
-            return `echo: ${received}`;
+            socket.disconnect();
+            return `echo: ${received} · ${states.join(', ')}`;
           },
         },
         {
@@ -507,7 +640,8 @@ export function createServicesEntries(): ShowcaseEntry[] {
     },
     {
       title: 'Redaction',
-      description: 'Secrets are hidden in URLs, headers and properties before they are logged.',
+      description:
+        'redactUrl, redactHeaders and redactProperties hide secrets before they are logged.',
       covers: [
         'redactUrl',
         'redactHeaders',
@@ -520,6 +654,15 @@ export function createServicesEntries(): ShowcaseEntry[] {
         {
           label: 'Redact a URL',
           run: () => redactUrl('https://ada:pw@api.invalid/search?q=shoes&key=abc&otp=1234'),
+        },
+        {
+          label: 'Redact an address with a space',
+          run: () => {
+            const { page } = redactProperties({
+              page: 'https://api.invalid/login?password=correct horse',
+            });
+            return page;
+          },
         },
         {
           label: 'Redact headers and properties',
@@ -538,24 +681,29 @@ export function createServicesEntries(): ShowcaseEntry[] {
       ],
     },
     {
-      title: 'Online/offline',
-      description:
-        'Your own detector reports the state; here the switch does. Polling uses a fake server.',
+      title: 'Online and offline',
+      description: 'ReportedConnectivityProvider: your detector reports the state; here you do.',
       covers: [
         'ReportedConnectivityProvider',
         'PollingConnectivityProvider',
+        'ConnectivityCheck',
         'urlConnectivityCheck',
       ],
       watch: (show) => connectivity.subscribe((state) => show(`State: ${state}`)),
-      toggle: {
-        label: 'Pretend offline',
-        onChange: (offline) => connectivity.report(offline ? 'disconnected' : 'connected'),
-      },
       actions: [
+        ...CONNECTIVITY_STATES.map((state) => ({
+          label: `Report ${state}`,
+          run: () => {
+            connectivity.report(state);
+            return `connected: ${connectivity.isConnected}`;
+          },
+        })),
         {
           label: 'Poll a fake server',
           run: async () => {
-            const check = urlConnectivityCheck(`${FAKE_BASE_URL}/ping`, () => reply(204));
+            const check: ConnectivityCheck = urlConnectivityCheck(`${FAKE_BASE_URL}/ping`, () =>
+              reply(204),
+            );
             const polling = new PollingConnectivityProvider(check);
             await polling.refresh();
             const state = polling.state;

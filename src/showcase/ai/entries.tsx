@@ -1,117 +1,53 @@
 /**
- * One entry per AI feature added in 3.5.7, plus the agent and the OpenAI-style
- * connector. `covers` names the exports an entry shows. No key, no real server.
+ * One entry per public AI feature. `covers` names the exports an entry shows.
+ * No key and no real server.
  */
-import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React from 'react';
 import {
   Agent,
-  AIError,
+  ContentPart,
+  DEFAULT_MAX_RESULTS,
+  DEFAULT_MAX_STEPS,
+  DEFAULT_REQUEST_TIMEOUT_MS,
+  DEFAULT_TOOL_TIMEOUT_MS,
   FakeLLMProvider,
   InMemoryMemoryManager,
   InMemoryRAGProvider,
   LLMMessage,
+  resolveMaxResults,
+  resolveMaxSteps,
+  SYZYGY_AI_VERSION,
 } from 'syzygy-ai-rn';
-import type { AIErrorCode, LLMProvider } from 'syzygy-ai-rn';
+import type {
+  AgentOptions,
+  AgentProtocol,
+  AgentRequest,
+  AgentResult,
+  AgentStep,
+  AgentTool,
+  Embedding,
+  EmbeddingProvider,
+  LLMProvider,
+  LLMRequest,
+  MemoryEntry,
+  MemoryManager,
+  NamespacedMemoryManager,
+  RAGChunk,
+  RAGDocument,
+  RAGOptions,
+  RAGProvider,
+  ToolResult,
+} from 'syzygy-ai-rn';
 import { SyzygyTimestamp } from 'syzygy-foundation-rn';
-import type { SyzygyError } from 'syzygy-foundation-rn';
-import {
-  PrimaryButton,
-  SecondaryButton,
-  spacing,
-  SyzygyErrorStateView,
-  TextInput,
-  useSyzygyTheme,
-} from 'syzygy-ui-rn';
 
-import type { ShowcaseEntry } from '../foundation/entries';
+import type { ShowcaseEntry } from '../ShowcaseEntry';
 
-import { chatTurn } from './chat';
-import type { DemoTheme } from './chat';
+import { ChatDemo } from './ChatDemo';
 import { claude, custom, openAIStyle } from './connectors';
-
-const styles = StyleSheet.create({ stack: { gap: spacing.sm } });
-
-function Label({ children }: { children: string }): React.JSX.Element {
-  const { theme } = useSyzygyTheme();
-  return (
-    <Text style={[theme.typography.body, { color: theme.colors.textPrimary }]}>{children}</Text>
-  );
-}
-
-function ChatDemo({ onTheme }: { onTheme: (theme: DemoTheme) => void }): React.JSX.Element {
-  const [provider] = useState(() => new FakeLLMProvider({ delayMs: 120 }));
-  const [message, setMessage] = useState('');
-  const [reply, setReply] = useState('');
-  const running = useRef<AbortController | null>(null);
-  useEffect(() => () => running.current?.abort(), []);
-
-  const send = async (said: string) => {
-    running.current?.abort();
-    const controller = new AbortController();
-    running.current = controller;
-    setReply('');
-    const handlers = { onReply: setReply, onTheme };
-    try {
-      await chatTurn(provider, said, handlers, controller.signal);
-    } catch (error) {
-      if (!(error instanceof AIError)) throw error;
-      // A newer message replaces this one; only Stop is reported.
-      if (running.current === controller) setReply((text) => `${text}[stopped]`);
-    }
-  };
-
-  return (
-    <View style={styles.stack}>
-      <TextInput
-        label="Message"
-        accessibilityLabel="Message"
-        value={message}
-        onChangeText={setMessage}
-      />
-      <PrimaryButton title="Send" onPress={() => send(message)} />
-      <SecondaryButton title="Say: dark mode" onPress={() => send('dark mode')} />
-      <SecondaryButton title="Say: light mode" onPress={() => send('light mode')} />
-      <SecondaryButton title="Stop" onPress={() => running.current?.abort()} />
-      {reply ? <Label>{reply}</Label> : null}
-    </View>
-  );
-}
-
-const ERRORS: AIErrorCode[] = ['timeout', 'network', 'authentication', 'rate_limited'];
-
-function ErrorDemo(): React.JSX.Element {
-  const [shown, setShown] = useState<{ code: AIErrorCode; error: SyzygyError }>();
-  const [tries, setTries] = useState(0);
-
-  const fail = async (code: AIErrorCode) => {
-    setTries((n) => n + 1);
-    try {
-      await new FakeLLMProvider({ failWith: code }).complete({
-        model: 'fake',
-        messages: [new LLMMessage('user', 'Hello')],
-      });
-    } catch (error) {
-      if (!(error instanceof AIError)) throw error;
-      setShown({ code, error: error.toSyzygyError() });
-    }
-  };
-
-  return (
-    <View style={styles.stack}>
-      {ERRORS.map((code) => (
-        <SecondaryButton key={code} title={`Fail with ${code}`} onPress={() => fail(code)} />
-      ))}
-      {shown ? (
-        <SyzygyErrorStateView error={shown.error} onRetryPress={() => fail(shown.code)} />
-      ) : null}
-      <Label>{`Calls: ${tries}`}</Label>
-    </View>
-  );
-}
+import { ErrorDemo } from './ErrorDemo';
 
 async function askBoth(provider: LLMProvider): Promise<string> {
-  const request = { model: 'demo', messages: [new LLMMessage('user', 'Hello')] };
+  const request: LLMRequest = { model: 'demo', messages: [new LLMMessage('user', 'Hello')] };
   const whole = await provider.complete(request);
   let streamed = '';
   for await (const event of provider.stream(request)) {
@@ -120,84 +56,102 @@ async function askBoth(provider: LLMProvider): Promise<string> {
   return `Reply: ${whole.content}\nStreamed: ${streamed}`;
 }
 
-const connector = (
-  title: string,
-  description: string,
-  name: string,
-  create: () => LLMProvider,
-): ShowcaseEntry => ({
-  title,
-  description,
-  covers: [name],
-  actions: [{ label: `Ask ${title}`, run: () => askBoth(create()) }],
+const THEME_TOOL: AgentTool = {
+  name: 'set_theme',
+  description: 'Sets a theme',
+  inputSchema: { type: 'object' },
+  execute: async ({ theme }): Promise<ToolResult> => ({ output: `The theme is ${theme}` }),
+};
+
+const describeStep = ({ toolCall, status, result }: AgentStep): string =>
+  `${toolCall.name}: ${status}, "${result.output}"`;
+
+/** Runs the agent; `approve` decides about tools that need approval. */
+async function runAgent(tool: AgentTool, approve: AgentOptions['approve']): Promise<string> {
+  const options: AgentOptions = {
+    provider: new FakeLLMProvider({ delayMs: 0 }),
+    model: 'fake',
+    approve,
+  };
+  const agent: AgentProtocol = new Agent(options);
+  const request: AgentRequest = { input: 'dark mode', tools: [tool] };
+  const result: AgentResult = await agent.run(request);
+  return `${result.steps.map(describeStep).join('\n')}\n${result.stopReason}: ${
+    result.finalAnswer
+  }`;
+}
+
+/** Counts letters: enough to show the contract. The library ships no embedding provider. */
+const letterCounts: EmbeddingProvider = {
+  embed: async (text): Promise<Embedding> => {
+    const values = [...'aeiou'].map((letter) => text.split(letter).length - 1);
+    return { values, dimensions: values.length };
+  },
+};
+
+const fact = (id: string, content: string): MemoryEntry => ({
+  id,
+  content,
+  type: 'fact',
+  timestamp: SyzygyTimestamp.now(),
 });
 
+const DOCUMENTS: RAGDocument[] = [
+  { id: 'password', text: 'Reset your password in Settings' },
+  { id: 'theme', text: 'Change the theme in Settings' },
+];
+
+async function search(provider: RAGProvider, options?: RAGOptions): Promise<string> {
+  const chunks: RAGChunk[] = await provider.retrieve('reset password settings', options);
+  return chunks.map((chunk) => `${chunk.id} ${chunk.score.toFixed(2)}`).join(' · ');
+}
+
 /** A fresh set of entries with their own state. */
-export function createAIEntries(onTheme: (theme: DemoTheme) => void): ShowcaseEntry[] {
-  const memory = new InMemoryMemoryManager();
+export function createAIEntries(): ShowcaseEntry[] {
+  const store = new InMemoryMemoryManager();
+  const memory: MemoryManager = store;
+  const spaces: NamespacedMemoryManager = store;
   const rag = new InMemoryRAGProvider();
   const ready = (async () => {
-    for (const [id, content] of [
-      ['1', 'Likes tea in the morning'],
-      ['2', 'Lives near the sea'],
-      ['3', 'Drinks green tea'],
-    ]) {
-      await memory.add({ id, content, type: 'fact', timestamp: SyzygyTimestamp.now() });
+    await memory.add(fact('1', 'Likes tea in the morning'));
+    await memory.add(fact('2', 'Lives near the sea'));
+    await memory.add(fact('3', 'Drinks green tea'));
+    await spaces.addToNamespace(fact('1', 'Prefers green'), 'design');
+    for (const document of DOCUMENTS) {
+      await rag.add(document);
     }
-    await rag.add({ id: 'password', text: 'Reset your password in Settings' });
-    await rag.add({ id: 'theme', text: 'Change the theme in Settings' });
   })();
 
   return [
     {
-      title: 'Chat with the fake',
-      description: 'Streams a word at a time. “dark mode” and “light mode” call a tool.',
-      covers: ['FakeLLMProvider'],
-      render: () => <ChatDemo onTheme={onTheme} />,
-      actions: [],
-    },
-    {
-      title: 'Errors',
-      description: 'A chosen AIError in the Foundation error view; retry only if it can help.',
-      covers: ['AIError'],
-      render: () => <ErrorDemo />,
-      actions: [],
-    },
-    {
-      title: 'Agent',
-      description: 'Runs the tool the fake asks for, then answers.',
-      covers: ['Agent'],
+      title: 'Chat',
+      description:
+        'FakeLLMProvider streams an LLMMessage; “dark mode” calls a tool for this panel.',
+      covers: ['FakeLLMProvider', 'LLMMessage', 'LLMStreamEvent', 'ContentPart', 'JSONValue'],
+      render: () => <ChatDemo />,
       actions: [
         {
-          label: 'Ask the agent for dark mode',
-          run: async () => {
-            const agent = new Agent({
-              provider: new FakeLLMProvider({ delayMs: 0 }),
-              model: 'fake',
-            });
-            const result = await agent.run({
-              input: 'dark mode',
-              tools: [
-                {
-                  name: 'set_theme',
-                  description: 'Sets the theme of this page',
-                  inputSchema: { type: 'object' },
-                  execute: async (args) => {
-                    onTheme(args.theme === 'light' ? 'light' : 'dark');
-                    return { output: 'ok' };
-                  },
-                },
-              ],
-            });
-            return `${result.steps[0]?.toolCall.name}: ${result.finalAnswer}`;
+          label: 'Build a message with a picture',
+          run: () => {
+            const message = new LLMMessage('user', [
+              ContentPart.text('What is this?'),
+              ContentPart.imageUrl('https://made-up.example/photo.png'),
+            ]);
+            return `${message.role}: ${message.parts.map((part) => part.type).join(' + ')}`;
           },
         },
       ],
     },
     {
+      title: 'Errors',
+      description: 'AIError in the Foundation error view. Retry shows only if it can help.',
+      covers: ['AIError', 'AIErrorCode'],
+      render: () => <ErrorDemo />,
+    },
+    {
       title: 'Memory',
-      description: 'Kept in memory only; ranked by the words it shares with the query.',
-      covers: ['InMemoryMemoryManager'],
+      description: 'InMemoryMemoryManager ranks each MemoryEntry by the words it shares.',
+      covers: ['InMemoryMemoryManager', 'MemoryManager', 'NamespacedMemoryManager', 'MemoryEntry'],
       actions: [
         {
           label: 'Recall “green tea”',
@@ -206,36 +160,128 @@ export function createAIEntries(onTheme: (theme: DemoTheme) => void): ShowcaseEn
             return (await memory.retrieve('green tea', 5)).map((e) => e.content).join(' · ');
           },
         },
+        {
+          label: 'Recall “green” in “design”',
+          run: async () => {
+            await ready;
+            const found = await spaces.retrieveFromNamespace('green', 'design');
+            return found.map((entry) => entry.content).join(' · ');
+          },
+        },
       ],
     },
     {
       title: 'Search',
-      description: 'Keyword search; the score is the share of the query’s words found.',
-      covers: ['InMemoryRAGProvider'],
+      description:
+        'InMemoryRAGProvider finds a RAGChunk by keywords; the score is the share found.',
+      covers: [
+        'InMemoryRAGProvider',
+        'RAGProvider',
+        'RAGDocument',
+        'RAGChunk',
+        'RAGOptions',
+        'resolveMaxResults',
+        'DEFAULT_MAX_RESULTS',
+        'EmbeddingProvider',
+        'Embedding',
+      ],
       actions: [
         {
           label: 'Search “reset password settings”',
           run: async () => {
             await ready;
-            return (await rag.retrieve('reset password settings'))
-              .map((c) => `${c.id} ${c.score.toFixed(2)}`)
-              .join(' · ');
+            return search(rag);
+          },
+        },
+        {
+          label: 'Only good matches',
+          run: async () => {
+            await ready;
+            return search(rag, { scoreThreshold: 0.5 });
+          },
+        },
+        {
+          label: 'Show the limits',
+          run: () =>
+            `by default ${DEFAULT_MAX_RESULTS} results · asked for 0: ${resolveMaxResults(0)}`,
+        },
+        {
+          label: 'Embed a text',
+          run: async () => {
+            const { values, dimensions } = await letterCounts.embed('green tea');
+            return `${dimensions} numbers: ${values.join(', ')}`;
           },
         },
       ],
     },
-    connector(
-      'OpenAI-style',
-      'Against a made-up reply inside the app.',
-      'OpenAICompatibleProvider',
-      openAIStyle,
-    ),
-    connector('Claude', 'Against a made-up reply inside the app.', 'ClaudeProvider', claude),
-    connector(
-      'Custom',
-      'You describe the request and reply. Also made up.',
-      'CustomLLMProvider',
-      custom,
-    ),
+    {
+      title: 'OpenAI-style connector',
+      description: 'OpenAICompatibleProvider over XhrTransport, against a made-up reply.',
+      covers: [
+        'OpenAICompatibleProvider',
+        'OpenAICompatibleConfig',
+        'XhrTransport',
+        'XhrLike',
+        'DEFAULT_REQUEST_TIMEOUT_MS',
+      ],
+      actions: [
+        { label: 'Ask and stream', run: () => askBoth(openAIStyle()) },
+        {
+          label: 'Show the time limit',
+          run: () => `Gives up after ${DEFAULT_REQUEST_TIMEOUT_MS / 1000} s without an answer`,
+        },
+      ],
+    },
+    {
+      title: 'Claude connector',
+      description: 'ClaudeProvider over your own HttpTransport, against a made-up reply.',
+      covers: [
+        'ClaudeProvider',
+        'ClaudeConfig',
+        'HttpTransport',
+        'TransportRequest',
+        'TransportHandlers',
+      ],
+      actions: [{ label: 'Ask and stream', run: () => askBoth(claude()) }],
+    },
+    {
+      title: 'Custom connector',
+      description: 'CustomLLMProvider: a CustomProviderSpec describes the request and the reply.',
+      covers: ['CustomLLMProvider', 'CustomProviderSpec', 'CustomProviderOptions', 'CustomRequest'],
+      actions: [{ label: 'Ask and stream', run: () => askBoth(custom()) }],
+    },
+    {
+      title: 'Agent',
+      description: 'Agent runs each AgentTool the model asks for, then answers.',
+      covers: [
+        'Agent',
+        'AgentProtocol',
+        'AgentOptions',
+        'AgentRequest',
+        'AgentResult',
+        'AgentStep',
+        'AgentTool',
+        'ToolResult',
+        'resolveMaxSteps',
+        'DEFAULT_MAX_STEPS',
+        'DEFAULT_TOOL_TIMEOUT_MS',
+        'SYZYGY_AI_VERSION',
+      ],
+      actions: [
+        { label: 'Ask for dark mode', run: () => runAgent(THEME_TOOL, undefined) },
+        {
+          label: 'Refuse the tool',
+          run: () => runAgent({ ...THEME_TOOL, requiresApproval: true }, async () => false),
+        },
+        {
+          label: 'Show the limits',
+          run: () =>
+            `AI ${SYZYGY_AI_VERSION} · ${DEFAULT_MAX_STEPS} steps by default · ` +
+            `asked for 0: ${resolveMaxSteps(0)} · a tool may take ${
+              DEFAULT_TOOL_TIMEOUT_MS / 1000
+            } s`,
+        },
+      ],
+    },
   ];
 }

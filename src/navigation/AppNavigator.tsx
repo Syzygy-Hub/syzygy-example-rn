@@ -15,13 +15,11 @@ import { HomeScreen } from '../features/home/HomeScreen';
 import { AISettingsScreen } from '../features/settings/AISettingsScreen';
 import type { AppSettings } from '../features/settings/AppSettings';
 import { SettingsScreen } from '../features/settings/SettingsScreen';
-import { AIShowcaseScreen } from '../showcase/ai/AIShowcaseScreen';
-import { CoreShowcaseScreen } from '../showcase/core/CoreShowcaseScreen';
-import { FoundationShowcaseScreen } from '../showcase/foundation/FoundationShowcaseScreen';
-import { ServicesShowcaseScreen } from '../showcase/services/ServicesShowcaseScreen';
+import { EntryScreen } from '../showcase/EntryScreen';
+import type { LibraryName } from '../showcase/libraries';
+import { LibraryScreen } from '../showcase/LibraryScreen';
 import { ShowcaseListScreen } from '../showcase/ShowcaseListScreen';
 import { TogetherScreen } from '../showcase/together/TogetherScreen';
-import { UIShowcaseScreen } from '../showcase/ui/UIShowcaseScreen';
 import { useStore } from '../state/useStore';
 
 export type RootStackParamList = {
@@ -33,11 +31,8 @@ export type RootStackParamList = {
   AISettings: undefined;
   Showcase: undefined;
   Together: undefined;
-  Foundation: undefined;
-  Core: undefined;
-  Services: undefined;
-  UI: undefined;
-  AI: undefined;
+  Library: { library: LibraryName };
+  Entry: { library: LibraryName; title: string };
 };
 
 const Stack = createStackNavigator<RootStackParamList>();
@@ -73,11 +68,8 @@ function Screens(): React.JSX.Element {
             <Stack.Screen name="Assistant" component={AssistantScreen} />
             <Stack.Screen name="Showcase" component={ShowcaseListScreen} />
             <Stack.Screen name="Together" component={TogetherScreen} />
-            <Stack.Screen name="Foundation" component={FoundationShowcaseScreen} />
-            <Stack.Screen name="Core" component={CoreShowcaseScreen} />
-            <Stack.Screen name="Services" component={ServicesShowcaseScreen} />
-            <Stack.Screen name="UI" component={UIShowcaseScreen} />
-            <Stack.Screen name="AI" component={AIShowcaseScreen} />
+            <Stack.Screen name="Library" component={LibraryScreen} />
+            <Stack.Screen name="Entry" component={EntryScreen} />
           </>
         ) : (
           <Stack.Screen name="SignIn" component={SignInScreen} />

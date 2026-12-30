@@ -35,3 +35,10 @@ jest.mock('@react-native-async-storage/async-storage', () => {
     },
   };
 });
+
+// Stands in for the native image server of the "Images" showcase page.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+require('react-native').NativeModules.ShowcaseImageServer = {
+  start: async () => 50123,
+  stop: () => {},
+};
