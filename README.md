@@ -91,8 +91,8 @@ Besides the libraries of Base, the app uses [`@react-native-async-storage/async-
 
 ## Requirements
 
-- iOS 15.1+, Android 7.0+ (API 24)
-- Node.js 22.11+
+- iOS 17+, Android 10+ (API 29)
+- Node.js 22.13+
 - Xcode and Ruby with Bundler (iOS), Android Studio with JDK 17+ (Android)
 
 ## Getting started

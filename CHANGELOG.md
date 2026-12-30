@@ -21,6 +21,7 @@ Requires the Syzygy 3.5.7 libraries; the pins stay at 3.5.0 until 3.5.7 is publi
 - Dependency: `@react-native-async-storage/async-storage` 3.2.1, for settings that are not secret; it needs the `AsyncStorage_kspVersion` line in `android/gradle.properties`
 
 ### Changed
+- Minimum iOS 17, Android API 29 and Node.js 22.13.
 - **Breaking:** the Features screen is now Showcase > Together
 - **Breaking:** the demo account works in release builds too, and only while Demo mode is on
 - Signing out clears the user, the activity list and the chat
