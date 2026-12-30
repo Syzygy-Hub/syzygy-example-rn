@@ -113,7 +113,7 @@ Besides the libraries of Base, the app uses [`@react-native-async-storage/async-
 
 ## Connect your server
 
-Set the addresses in [`src/config/environment.ts`](src/config/environment.ts) (`development` for debug builds, `production` for release builds, which accept `https` only), then turn Demo mode off. The server answers:
+Set the addresses in [`src/config/environment.ts`](src/config/environment.ts) (`development` for debug builds, `production` for release builds; `https` only, but debug builds also accept `http` to `localhost` and `127.0.0.1`), then turn Demo mode off. The server answers:
 
 | Request | Answer |
 |---|---|

@@ -192,3 +192,22 @@ it('refuses plain http in a release build', async () => {
   const auth = await start({ isDebug: false, apiBaseUrls: http, fetch: ok().fetch });
   expect(await reason(auth.login('a@b.co', 'secret'))).toBe('notConfigured');
 });
+
+it('sends nothing to another host over http in a debug build', async () => {
+  const secureStore = memorySecureStore();
+  await (await start({ secureStore, fetch: ok().fetch })).login('a@b.co', 'secret');
+  // The same expired session, now with an http address: nothing to refresh or sign out from.
+  secureStore.values.set('syzygy.auth.server', 'http://x.example');
+  secureStore.values.set('syzygy.auth.expiresAt', '1');
+  AppContainer.resetRegistrations();
+  const api = ok();
+  const apiBaseUrls = { development: 'http://x.example', production: '' };
+  const auth = await start({ isDebug: true, secureStore, apiBaseUrls, fetch: api.fetch });
+
+  expect(auth.getStatus()).toBe('signedOut');
+  expect(await reason(auth.login('a@b.co', 'secret'))).toBe('notConfigured');
+  await auth.logout();
+  await wait();
+
+  expect(api.calls).toHaveLength(0);
+});

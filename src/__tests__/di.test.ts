@@ -29,7 +29,15 @@ it('starts without configuration and sends nothing', async () => {
 it.each([
   [' https://api.example.com/ ', false, 'https://api.example.com'],
   ['http://localhost:8080', true, 'http://localhost:8080'],
+  ['http://127.0.0.1:8080/api', true, 'http://127.0.0.1:8080/api'],
+  ['http://localhost:8080', false, ''],
   ['http://api.example.com', false, ''],
+  ['http://api.example.com', true, ''],
+  ['http://192.168.1.20:8080', true, ''],
+  ['http://localhost.example.com', true, ''],
+  ['http://127.0.0.1.example.com', true, ''],
+  ['http://localhost@example.com', true, ''],
+  ['http://localhost:80@example.com', true, ''],
   ['https://', false, ''],
   ['', true, ''],
 ])('resolves the base URL %p (debug %s)', (url, isDebug, expected) => {
