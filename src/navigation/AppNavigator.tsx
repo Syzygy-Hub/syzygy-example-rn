@@ -19,7 +19,6 @@ import { EntryScreen } from '../showcase/EntryScreen';
 import type { LibraryName } from '../showcase/libraries';
 import { LibraryScreen } from '../showcase/LibraryScreen';
 import { ShowcaseListScreen } from '../showcase/ShowcaseListScreen';
-import { TogetherScreen } from '../showcase/together/TogetherScreen';
 import { useStore } from '../state/useStore';
 
 export type RootStackParamList = {
@@ -30,7 +29,6 @@ export type RootStackParamList = {
   Settings: undefined;
   AISettings: undefined;
   Showcase: undefined;
-  Together: undefined;
   Library: { library: LibraryName };
   Entry: { library: LibraryName; title: string };
 };
@@ -67,7 +65,6 @@ function Screens(): React.JSX.Element {
             <Stack.Screen name="Activity" component={ActivityScreen} />
             <Stack.Screen name="Assistant" component={AssistantScreen} />
             <Stack.Screen name="Showcase" component={ShowcaseListScreen} />
-            <Stack.Screen name="Together" component={TogetherScreen} />
             <Stack.Screen name="Library" component={LibraryScreen} />
             <Stack.Screen name="Entry" component={EntryScreen} />
           </>

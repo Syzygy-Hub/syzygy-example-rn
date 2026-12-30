@@ -47,6 +47,7 @@ The assistant works without a key: it then uses the demo assistant, which runs o
 
 - While Demo mode is on, the demo assistant is always used, whatever is saved.
 - The key is kept in the Keychain or Keystore, never shown or logged, and **Remove key** deletes it.
+- iOS keeps Keychain items after the app is deleted, so use **Remove key** first.
 - A key stored on a device can still be extracted. A production app should call its own server.
 - For another service, copy [`customService.ts`](src/features/assistant/customService.ts) and change the request and the two readers.
 

@@ -14,11 +14,6 @@ export function ShowcaseListScreen({
   return (
     <Page title="Showcase" onBack={navigation.goBack}>
       <ScrollView>
-        <ListRow
-          title="Together"
-          subtitle="Features that use several libraries"
-          onPress={() => navigation.navigate('Together')}
-        />
         {LIBRARY_NAMES.map((library) => (
           <ListRow
             key={library}

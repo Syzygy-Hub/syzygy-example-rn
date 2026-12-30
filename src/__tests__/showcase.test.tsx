@@ -16,9 +16,9 @@ import type { RootStackParamList } from '../navigation/AppNavigator';
 import { EntryScreen } from '../showcase/EntryScreen';
 import { LIBRARIES, LIBRARY_NAMES } from '../showcase/libraries';
 import type { LibraryName } from '../showcase/libraries';
-import { TogetherScreen } from '../showcase/together/TogetherScreen';
 
 const EXPORTS: Record<LibraryName, object[]> = {
+  together: [], // It mixes the libraries below.
   foundation: [Foundation, FoundationTesting],
   core: [Core],
   services: [Services, ServicesTesting],
@@ -86,6 +86,7 @@ const firstControl = (): string => {
 };
 
 beforeEach(() => {
+  registerDependencies();
   jest.useFakeTimers();
   globalThis.fetch = globalFetch;
   jest.spyOn(console, 'log').mockImplementation(() => {});
@@ -94,6 +95,7 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => screen?.unmount());
+  AppContainer.resetRegistrations();
   jest.useRealTimers();
   jest.restoreAllMocks();
   globalThis.fetch = realFetch;
@@ -131,32 +133,6 @@ describe.each(LIBRARY_NAMES)('%s', (library) => {
   });
 });
 
-it('opens "Together", and the first control of each card works', async () => {
-  registerDependencies();
-  const props = { navigation: { goBack: () => {} } } as unknown as StackScreenProps<
-    RootStackParamList,
-    'Together'
-  >;
-  await render(<TogetherScreen {...props} />);
-  const controls = {
-    'Load items': 'Loaded: Foundation, Core, Services, AI, UI',
-    'Expire access token': 'Access token expired',
-    'Publish event': 'Ping 1 received',
-    'Add one': 'Count: 1',
-    'Stream a reply': 'Done',
-    Dark: 'Text, badge and notice take their colours from this theme.',
-  };
-  for (const [label, result] of Object.entries(controls)) {
-    await press(label, 5000);
-    expect(texts()).toContain(result);
-  }
-  const panelText = screen.root
-    .findAllByType(Text)
-    .find((node) => node.props.children === controls.Dark)!;
-  expect([panelText.props.style].flat(2)[1].color).toBe(UI.darkTheme.colors.textPrimary);
-  AppContainer.resetRegistrations();
-});
-
 const STREAMED = 'Streamed: Hello from a made-up';
 
 it.each([
@@ -184,6 +160,11 @@ it.each([
   ['ai', 'Custom connector', 'Ask and stream', `${STREAMED} custom server.`],
   ['ai', 'Agent', 'Ask for dark mode', 'completed: Done.'],
   ['ai', 'Agent', 'Refuse the tool', 'set_theme: denied'],
+  ['together', 'Networking', 'Load items', 'Loaded: Foundation, Core, Services, AI, UI'],
+  ['together', 'Networking', 'Load with a server error', 'The server answered HTTP 500.'],
+  ['together', 'Token refresh', 'Expire access token', 'Access token expired'],
+  ['together', 'Events', 'Publish event', 'Ping 1 received'],
+  ['together', 'State', 'Add one', 'Count: 1'],
 ] as const)('%s, %s, "%s" shows: %s', async (library, title, label, expected) => {
   await open(library, title);
   await press(label);
@@ -208,6 +189,23 @@ const colourOf = (text: string): string => {
   const node = screen.root.findAllByType(Text).find((n) => n.props.children === text)!;
   return [node.props.style].flat(2)[1].color;
 };
+
+it('streams a reply in "Together"', async () => {
+  await open('together', 'Streaming');
+  await press('Stream a reply', 5000);
+  expect(texts()).toContain('Done');
+});
+
+it('themes only the panel in "Together"', async () => {
+  await open('together', 'Theme');
+  await press('Dark');
+  expect(colourOf('Text, badge and notice take their colours from this theme.')).toBe(
+    UI.darkTheme.colors.textPrimary,
+  );
+  expect(colourOf('UI: a panel in system, light, dark, or a custom light and dark pair.')).toBe(
+    UI.defaultTheme.colors.textSecondary,
+  );
+});
 
 it('chats, changes the theme of its panel, and stops', async () => {
   await open('ai', 'Chat');

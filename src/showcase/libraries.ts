@@ -3,8 +3,10 @@ import { createCoreEntries } from './core/entries';
 import { createFoundationEntries } from './foundation/entries';
 import { createServicesEntries } from './services/entries';
 import type { ShowcaseEntry } from './ShowcaseEntry';
+import { createTogetherEntries } from './together/entries';
 import { createUIEntries } from './ui/entries';
 
+/** A page of the showcase: one for each library, and one that mixes them. */
 interface Library {
   readonly title: string;
   readonly summary: string;
@@ -13,6 +15,11 @@ interface Library {
 }
 
 export const LIBRARIES = {
+  together: {
+    title: 'Together',
+    summary: 'Features that use several libraries',
+    createEntries: createTogetherEntries,
+  },
   foundation: {
     title: 'Foundation',
     summary: 'Contracts and shared types',

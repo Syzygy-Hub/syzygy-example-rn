@@ -116,7 +116,10 @@ it('goes through every screen with the demo account', async () => {
 
   await press('Showcase');
   await press('Together, Features that use several libraries');
-  expect(shown()).toContain('Token refresh');
+  await press('State, Core: a StateStore counter.');
+  await press('Add one');
+  expect(shown()).toContain('Count: 1');
+  await press('Back');
   await press('Back');
   await press('Core, Logic without I/O');
   await press('Version, SYZYGY_CORE_VERSION: the version of the library in this app.');
