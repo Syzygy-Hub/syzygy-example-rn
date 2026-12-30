@@ -27,6 +27,7 @@ Requires the Syzygy 3.5.7 libraries; the pins stay at 3.5.0 until 3.5.7 is publi
 - The Theme card changes its own preview panel; the look of the app is set in Settings
 - Android release builds allow plain `http` to the device itself, for the showcase pictures and a local AI service, and to nothing else
 - Android builds use NDK 28.2.13676358
+- Tokens are sent over https only: a debug build with an `http` server address does not refresh, and signs out without the token
 
 ### Removed
 - **Breaking:** `demoTransport`, `resolveServer`, and the `serverConfig` and `featureDemos` dependency keys

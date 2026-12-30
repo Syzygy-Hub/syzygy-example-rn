@@ -31,7 +31,7 @@ import type { CrashReporter, FetchFunction, SecureStoreAdapter } from 'syzygy-se
 import { ConsoleAnalyticsProvider } from 'syzygy-services-rn/testing';
 
 import { API_BASE_URLS, apiBaseUrlKey, createConfig } from '../config/environment';
-import { resolveBaseUrl } from '../config/server';
+import { isHttps, resolveBaseUrl } from '../config/server';
 import { NoopCrashReporter } from '../crash/crashReporting';
 import { DEMO_BASE_URL, DemoBackend } from '../demo/DemoBackend';
 import { ActivityStore } from '../features/activity/ActivityStore';
@@ -164,7 +164,8 @@ export function registerDependencies(overrides: AppOverrides = {}): void {
     const baseUrl = c.resolve<string>(DI_KEYS.apiBaseUrl);
     return new JWTAuthProvider({
       secureStore: c.resolve<SecureStoreAdapter>(DI_KEYS.secureStore),
-      refresh: baseUrl ? { endpoint: `${baseUrl}/auth/refresh` } : undefined,
+      // Without an https address there is nothing to refresh against.
+      refresh: isHttps(baseUrl) ? { endpoint: `${baseUrl}/auth/refresh` } : undefined,
       network: c.resolve<FetchNetworkClient>(DI_KEYS.networkClient),
       logger: c.resolve<Logger>(DI_KEYS.logger),
     });

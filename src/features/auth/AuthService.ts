@@ -9,6 +9,7 @@ import {
 import type { AuthToken, NetworkClientProtocol, StorageProvider } from 'syzygy-foundation-rn';
 import { JWTAuthProvider, NetworkError, utf8Decode, utf8Encode } from 'syzygy-services-rn';
 
+import { isHttps } from '../../config/server';
 import { OFFLINE_MESSAGE, SERVER_MESSAGE } from '../../network/api';
 
 export type AuthStatus = 'signedOut' | 'signedIn';
@@ -105,7 +106,7 @@ export class AuthService {
         createNetworkRequest({
           url: `${baseUrl}/auth/logout`,
           method: 'POST',
-          headers: { Authorization: `Bearer ${token.accessToken}` },
+          headers: isHttps(baseUrl) ? { Authorization: `Bearer ${token.accessToken}` } : {},
           timeoutSeconds: 10,
         }),
       );

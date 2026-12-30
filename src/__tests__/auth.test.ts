@@ -81,6 +81,26 @@ it('signs out when the refresh token is rejected', async () => {
   expect([...store.values.values()]).not.toContain('refresh');
 });
 
+it('does not send the refresh token over http', async () => {
+  const api = ok();
+  const store = memorySecureStore();
+  const overrides = {
+    isDebug: true,
+    apiBaseUrls: { development: 'http://localhost:8080', production: '' },
+    secureStore: store,
+    fetch: api.fetch,
+  };
+  await (await start(overrides)).login('a@b.co', 'secret');
+  store.values.set('syzygy.auth.expiresAt', '1');
+  AppContainer.resetRegistrations();
+  api.calls.length = 0;
+
+  await start(overrides);
+  await wait();
+
+  expect(api.calls).toHaveLength(0);
+});
+
 it('keeps an expired session while offline', async () => {
   const store = memorySecureStore();
   await (await start({ secureStore: store, fetch: ok().fetch })).login('a@b.co', 'secret');
@@ -108,6 +128,20 @@ it('logs out while offline', async () => {
   const last = api.calls[api.calls.length - 1];
   expect(last.url).toBe('https://api.example.com/auth/logout');
   expect(last.headers.Authorization).toBe('Bearer access');
+});
+
+it('does not send the token over http when it logs out', async () => {
+  const api = ok();
+  const apiBaseUrls = { development: 'http://localhost:8080', production: '' };
+  const auth = await start({ isDebug: true, apiBaseUrls, fetch: api.fetch });
+  await auth.login('a@b.co', 'secret');
+
+  await auth.logout();
+
+  expect(auth.getStatus()).toBe('signedOut');
+  const last = api.calls[api.calls.length - 1];
+  expect(last.url).toBe('http://localhost:8080/auth/logout');
+  expect(JSON.stringify(last)).not.toContain('access');
 });
 
 it('returns to signed out when an API call cannot refresh', async () => {
