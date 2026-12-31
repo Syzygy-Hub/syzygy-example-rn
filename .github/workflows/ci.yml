@@ -13,7 +13,7 @@ jobs:
     uses: Syzygy-Hub/.github/.github/workflows/rn-ci.yml@main
     with:
       node_version: '22'
-      eslint_config: '.eslintrc.json'
+      eslint_config: 'eslint.config.mjs'
       coverage: false
       native_smoke_android: true
       native_smoke_ios: true
