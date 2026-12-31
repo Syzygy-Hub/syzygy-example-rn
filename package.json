@@ -1,6 +1,6 @@
 {
   "name": "SyzygyExample",
-  "version": "3.5.0",
+  "version": "3.5.7",
   "author": "Ayush Kumar Sethi (https://github.com/aks5686)",
   "private": true,
   "scripts": {
@@ -14,47 +14,53 @@
     "postinstall": "patch-package"
   },
   "dependencies": {
+    "@react-native-async-storage/async-storage": "3.2.1",
     "@react-navigation/native": "^7.3.14",
     "@react-navigation/stack": "^7.10.17",
-    "react": "19.2.3",
-    "react-native": "^0.87.1",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
     "react-native-gesture-handler": "3.3.0",
     "react-native-keychain": "^9.2.3",
     "react-native-safe-area-context": "5.10.1",
     "react-native-screens": "4.28.0",
-    "syzygy-ai-rn": "3.5.0",
-    "syzygy-core-rn": "3.5.0",
-    "syzygy-foundation-rn": "3.5.0",
-    "syzygy-services-rn": "3.5.0",
-    "syzygy-ui-rn": "3.5.0"
+    "syzygy-ai-rn": "3.5.7",
+    "syzygy-core-rn": "3.5.7",
+    "syzygy-foundation-rn": "3.5.7",
+    "syzygy-services-rn": "3.5.7",
+    "syzygy-ui-rn": "3.5.7"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
     "@babel/preset-env": "^7.25.3",
     "@babel/runtime": "^7.25.0",
+    "@eslint/js": "^9.39.5",
     "@react-native-community/cli": "20.2.0",
     "@react-native-community/cli-platform-android": "20.2.0",
     "@react-native-community/cli-platform-ios": "20.2.0",
-    "@react-native/babel-preset": "0.87.1",
-    "@react-native/eslint-config": "0.87.1",
-    "@react-native/jest-preset": "0.87.1",
-    "@react-native/metro-config": "0.87.1",
-    "@react-native/typescript-config": "0.87.1",
+    "@react-native/babel-preset": "0.88.2",
+    "@react-native/eslint-config": "0.88.2",
+    "@react-native/jest-preset": "0.88.2",
+    "@react-native/metro-config": "0.88.2",
+    "@react-native/typescript-config": "0.88.2",
     "@types/jest": "^29.5.0",
     "@types/node": "^22.20.8",
     "@types/react": "^19.2.0",
     "@types/react-test-renderer": "^19.1.0",
-    "eslint": "^8.19.0",
-    "eslint-config-prettier": "^10.1.8",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-import": "^2.32.0",
+    "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-native": "^5.0.0",
+    "globals": "^17.15.1",
     "jest": "^29.7.0",
     "patch-package": "^8.0.1",
     "prettier": "2.8.8",
-    "react-test-renderer": "19.2.3",
-    "typescript": "^5.8.3"
+    "react-test-renderer": "19.3.0",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.79.0"
   },
   "engines": {
-    "node": ">= 22.11.0"
+    "node": ">=22.13.0"
   }
 }

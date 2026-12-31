@@ -3,7 +3,7 @@ import { ConfigKey, ConfigRegistry, SyzygyEnvironment } from 'syzygy-core-rn';
 /**
  * Point the app at your server here: one API base URL per environment.
  * `development` is used by debug builds, `production` by release builds.
- * Use https; empty means "not configured" (debug builds then run in demo mode).
+ * Use https; empty means "not configured", and the app then sends nothing.
  */
 export const API_BASE_URLS = {
   development: '',

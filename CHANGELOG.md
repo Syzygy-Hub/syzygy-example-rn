@@ -4,6 +4,37 @@ All notable changes to `syzygy-example-rn` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.5.7] - 2027-01-01
+
+Requires the Syzygy 3.5.7 libraries. The app now starts from the Base 3.5.7 skeleton.
+
+### Added
+- Demo mode, on by default in debug and release builds: a backend inside the app, a badge on every screen, and a switch in Settings
+- Home greets the user from `GET /me`; Activity lists `GET /items` page by page
+- Assistant: a chat with a streamed reply, stop, retry, and a tool that changes the theme
+- AI Settings: Demo, OpenAI-style, Claude or Custom, with the key in the Keychain or Keystore
+- Appearance (System, Light, Dark), kept across restarts
+- Layouts for very large text: only the arrow of Back, and lists instead of segmented controls
+- Showcase: every public feature of the five libraries, with a gallery of every UI component
+- `showcase-coverage.json`: the files shared with Base, and the public names that are not shown, with reasons
+- Tests that open every showcase entry and use its first control
+- Dependency: `@react-native-async-storage/async-storage` 3.2.1, for settings that are not secret; it needs the `AsyncStorage_kspVersion` line in `android/gradle.properties`
+
+### Changed
+- Minimum iOS 17, Android API 29 and Node.js 22.13.
+- Android release builds need JDK 21, because the Android Gradle Plugin 9.3 lint check does not run on JDK 17.
+- **Breaking:** the Features screen is now Showcase > Together
+- **Breaking:** the demo account works in release builds too, and only while Demo mode is on
+- Signing out clears the user, the activity list and the chat
+- The Theme card changes its own preview panel; the look of the app is set in Settings
+- Android release builds allow plain `http` to the device itself, for the showcase pictures and a local AI service, and to nothing else
+- Android builds use NDK 28.2.13676358
+- Tokens are sent over https only: a debug build with an `http` server address does not refresh, and signs out without the token
+- Debug builds accept an `http` server address only for `localhost` and `127.0.0.1`
+
+### Removed
+- **Breaking:** `demoTransport`, `resolveServer`, and the `serverConfig` and `featureDemos` dependency keys
+
 ## [3.5.0] - 2026-12-26
 
 The app is now the Syzygy Base 3.5.0 template plus a Features screen.

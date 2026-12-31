@@ -8,28 +8,26 @@ import { LoadingView, SyzygyThemeProvider } from 'syzygy-ui-rn';
 import { installCrashHook } from './src/crash/crashReporting';
 import { AppContainer, bootstrap, DI_KEYS } from './src/di/AppModule';
 import AppNavigator from './src/navigation/AppNavigator';
-import { customDarkTheme, customLightTheme, useThemeChoice } from './src/theme';
 
 const styles = StyleSheet.create({ root: { flex: 1 } });
 
 function App(): React.JSX.Element {
   const isDarkMode = useColorScheme() === 'dark';
   const [isReady, setReady] = useState(false);
-  const isCustom = useThemeChoice() === 'custom';
 
   useEffect(() => {
     const started = bootstrap();
-    installCrashHook(AppContainer.resolve<CrashReporter>(DI_KEYS.crashReporter));
-    started.then(() => setReady(true));
+    const crashReporter = AppContainer.resolve<CrashReporter>(DI_KEYS.crashReporter);
+    installCrashHook(crashReporter);
+    started
+      .catch((error: Error) => crashReporter.recordError(error))
+      .then(() => setReady(true));
   }, []);
 
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
-        <SyzygyThemeProvider
-          lightTheme={isCustom ? customLightTheme : undefined}
-          darkTheme={isCustom ? customDarkTheme : undefined}
-        >
+        <SyzygyThemeProvider>
           <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
           {isReady ? <AppNavigator /> : <LoadingView />}
         </SyzygyThemeProvider>

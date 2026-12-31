@@ -1,0 +1,184 @@
+import {
+  AuthState,
+  createNetworkRequest,
+  createStorageKey,
+  createSyzygyTimestamp,
+  stringStorageCodec,
+  SyzygyErrorCode,
+} from 'syzygy-foundation-rn';
+import type { AuthToken, NetworkClientProtocol, StorageProvider } from 'syzygy-foundation-rn';
+import { JWTAuthProvider, NetworkError, utf8Decode, utf8Encode } from 'syzygy-services-rn';
+
+import { isHttps } from '../../config/server';
+import { OFFLINE_MESSAGE, SERVER_MESSAGE } from '../../network/api';
+
+export type AuthStatus = 'signedOut' | 'signedIn';
+
+export type AuthFailureReason = 'input' | 'credentials' | 'offline' | 'server' | 'notConfigured';
+
+export const NOT_CONFIGURED_MESSAGE = 'API base URL not configured';
+
+const MESSAGES: Record<AuthFailureReason, string> = {
+  input: 'Enter your email and password.',
+  credentials: 'Wrong email or password.',
+  offline: OFFLINE_MESSAGE,
+  server: SERVER_MESSAGE,
+  notConfigured: NOT_CONFIGURED_MESSAGE,
+};
+
+export class AuthFailure extends Error {
+  constructor(readonly reason: AuthFailureReason) {
+    super(MESSAGES[reason]);
+    this.name = 'AuthFailure';
+  }
+}
+
+/** Which server the stored session belongs to. */
+const SESSION_SERVER_KEY = createStorageKey('syzygy.auth.server', undefined, stringStorageCodec);
+
+export interface AuthServiceOptions {
+  provider: JWTAuthProvider;
+  /** A plain (unauthenticated) client, for login and logout. */
+  network: NetworkClientProtocol;
+  secureStorage: StorageProvider;
+  /** Empty when no server is configured. */
+  baseUrl: string;
+}
+
+/** The single source of auth state: navigation follows `getStatus()`. */
+export class AuthService {
+  private restoring?: Promise<void>;
+  private readonly listeners = new Set<() => void>();
+
+  constructor(private readonly options: AuthServiceOptions) {
+    options.provider.subscribe(() => this.emit());
+  }
+
+  readonly getStatus = (): AuthStatus => {
+    // `expired` and `refreshing` still count as signed in: offline keeps the session.
+    return this.options.provider.state.kind === 'unauthenticated' ? 'signedOut' : 'signedIn';
+  };
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  /** Loads the stored session once. Never rejects. */
+  restore(): Promise<void> {
+    this.restoring ??= this.load();
+    return this.restoring;
+  }
+
+  /** @throws {@link AuthFailure} */
+  async login(email: string, password: string): Promise<void> {
+    const { provider, secureStorage, baseUrl } = this.options;
+    if (!baseUrl) {
+      throw new AuthFailure('notConfigured');
+    }
+    if (!email.trim() || !password) {
+      throw new AuthFailure('input');
+    }
+    await this.restore();
+    try {
+      const token = await this.requestToken(email.trim(), password);
+      await secureStorage.set(baseUrl, SESSION_SERVER_KEY);
+      provider.authenticate(token);
+      await provider.flush();
+    } catch (error) {
+      throw toFailure(error);
+    }
+  }
+
+  /** Signs out locally first, so it works offline; then tells the server (best effort). */
+  async logout(): Promise<void> {
+    const { provider, network, baseUrl } = this.options;
+    const token = AuthState.token(provider.state);
+    provider.signOut();
+    await provider.flush();
+    if (!token || !baseUrl) {
+      return;
+    }
+    try {
+      await network.execute(
+        createNetworkRequest({
+          url: `${baseUrl}/auth/logout`,
+          method: 'POST',
+          headers: isHttps(baseUrl) ? { Authorization: `Bearer ${token.accessToken}` } : {},
+          timeoutSeconds: 10,
+        }),
+      );
+    } catch {
+      // The local session is already gone.
+    }
+  }
+
+  private async load(): Promise<void> {
+    const { provider, secureStorage, baseUrl } = this.options;
+    await provider.restore();
+    const token = AuthState.token(provider.state);
+    if (!token) {
+      return;
+    }
+    // A session from another server must not carry over.
+    const owner = await secureStorage.get(SESSION_SERVER_KEY).catch(() => undefined);
+    const expired = provider.state.kind === 'expired';
+    if (!baseUrl || owner !== baseUrl || (expired && !token.refreshToken)) {
+      provider.signOut();
+      await provider.flush();
+    } else if (expired) {
+      // Not awaited: a rejected refresh token signs out, offline keeps the session.
+      provider.refresh().catch(() => {});
+    }
+  }
+
+  private async requestToken(email: string, password: string): Promise<AuthToken> {
+    const { network, baseUrl } = this.options;
+    const response = await network.execute(
+      createNetworkRequest({
+        url: `${baseUrl}/auth/login`,
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: utf8Encode(JSON.stringify({ email, password })),
+      }),
+    );
+    const json = JSON.parse(utf8Decode(response.data));
+    const { access_token: access, refresh_token: refresh, expires_in: expiresIn } = json ?? {};
+    if (typeof access !== 'string' || !access || typeof refresh !== 'string' || !refresh) {
+      throw new AuthFailure('server');
+    }
+    const seconds = Number(expiresIn);
+    return {
+      accessToken: access,
+      refreshToken: refresh,
+      expiresAt:
+        Number.isFinite(seconds) && seconds > 0
+          ? createSyzygyTimestamp(Date.now() + seconds * 1000)
+          : undefined,
+    };
+  }
+
+  private emit(): void {
+    this.listeners.forEach((listener) => listener());
+  }
+}
+
+function toFailure(error: unknown): AuthFailure {
+  if (error instanceof AuthFailure) {
+    return error;
+  }
+  if (error instanceof NetworkError) {
+    if ([400, 401, 403].includes(error.statusCode ?? 0)) {
+      return new AuthFailure('credentials');
+    }
+    if (
+      error.code.equals(SyzygyErrorCode.networkUnavailable) ||
+      error.code.equals(SyzygyErrorCode.timeout)
+    ) {
+      return new AuthFailure('offline');
+    }
+  }
+  return new AuthFailure('server');
+}
