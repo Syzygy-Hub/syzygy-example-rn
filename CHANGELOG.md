@@ -22,6 +22,7 @@ Requires the Syzygy 3.5.7 libraries; the pins stay at 3.5.0 until 3.5.7 is publi
 
 ### Changed
 - Minimum iOS 17, Android API 29 and Node.js 22.13.
+- Android release builds need JDK 21, because the Android Gradle Plugin 9.3 lint check does not run on JDK 17.
 - **Breaking:** the Features screen is now Showcase > Together
 - **Breaking:** the demo account works in release builds too, and only while Demo mode is on
 - Signing out clears the user, the activity list and the chat
